@@ -1,0 +1,175 @@
+<div class="profile-page">
+  <div class="page-header">
+    <div>
+      <h1>{{ i18nService.translate('PROFILE.TITLE') }}</h1>
+      <p>{{ i18nService.translate('PROFILE.SUBTITLE') }}</p>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (profile) {
+    <div class="profile-grid">
+      <mat-card class="profile-card">
+        <mat-card-header>
+          <div mat-card-avatar class="avatar">
+            <mat-icon>person</mat-icon>
+          </div>
+          <mat-card-title>{{ profile.name }}</mat-card-title>
+          <mat-card-subtitle>{{ profile.userName }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.NAME') }}</span>
+            <span class="detail-value">{{ display(profile.name) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.USERNAME') }}</span>
+            <span class="detail-value">{{ display(profile.userName) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.EMAIL') }}</span>
+            <span class="detail-value">{{ display(profile.email) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.PHONE') }}</span>
+            <span class="detail-value">{{ display(profile.phoneNumber) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.ROLE') }}</span>
+            <span class="detail-value">{{ getRoleName(profile) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.COMPANY') }}</span>
+            <span class="detail-value">{{ getCompanyName(profile) }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.STATUS') }}</span>
+            <span
+              class="status-badge"
+              [class.active]="profile.active"
+              [class.inactive]="!profile.active"
+            >
+              {{
+                profile.active
+                  ? i18nService.translate('PROFILE.STATUS.ACTIVE')
+                  : i18nService.translate('PROFILE.STATUS.INACTIVE')
+              }}
+            </span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{{ i18nService.translate('PROFILE.FIELDS.CREATED') }}</span>
+            <span class="detail-value">{{ formatDate(profile.createdDate) }}</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="password-card">
+        <mat-card-header>
+          <mat-card-title>{{ i18nService.translate('PROFILE.PASSWORD.TITLE') }}</mat-card-title>
+          <mat-card-subtitle>{{ i18nService.translate('PROFILE.PASSWORD.SUBTITLE') }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <form [formGroup]="passwordForm" (ngSubmit)="onSubmit()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ i18nService.translate('PROFILE.PASSWORD.CURRENT_LABEL') }}</mat-label>
+              <input
+                matInput
+                formControlName="currentPassword"
+                [type]="hideCurrentPassword() ? 'password' : 'text'"
+                autocomplete="current-password"
+              />
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                (click)="toggleCurrentPasswordVisibility()"
+                [attr.aria-label]="i18nService.translate('PROFILE.PASSWORD.TOGGLE_VISIBILITY')"
+              >
+                <mat-icon>{{ hideCurrentPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+              @if (
+                passwordForm.controls.currentPassword.touched &&
+                passwordForm.controls.currentPassword.hasError('required')
+              ) {
+                <mat-error>{{ i18nService.translate('PROFILE.PASSWORD.CURRENT_REQUIRED') }}</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ i18nService.translate('PROFILE.PASSWORD.NEW_LABEL') }}</mat-label>
+              <input
+                matInput
+                formControlName="newPassword"
+                [type]="hideNewPassword() ? 'password' : 'text'"
+                autocomplete="new-password"
+              />
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                (click)="toggleNewPasswordVisibility()"
+                [attr.aria-label]="i18nService.translate('PROFILE.PASSWORD.TOGGLE_VISIBILITY')"
+              >
+                <mat-icon>{{ hideNewPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+              @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.hasError('required')) {
+                <mat-error>{{ i18nService.translate('PROFILE.PASSWORD.NEW_REQUIRED') }}</mat-error>
+              } @else if (
+                passwordForm.controls.newPassword.touched &&
+                passwordForm.controls.newPassword.hasError('password')
+              ) {
+                <mat-error>{{ i18nService.translate('PROFILE.PASSWORD.INVALID') }}</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ i18nService.translate('PROFILE.PASSWORD.CONFIRM_LABEL') }}</mat-label>
+              <input
+                matInput
+                formControlName="confirmPassword"
+                [type]="hideConfirmPassword() ? 'password' : 'text'"
+                autocomplete="new-password"
+              />
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                (click)="toggleConfirmPasswordVisibility()"
+                [attr.aria-label]="i18nService.translate('PROFILE.PASSWORD.TOGGLE_VISIBILITY')"
+              >
+                <mat-icon>{{ hideConfirmPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+              @if (
+                passwordForm.controls.confirmPassword.touched &&
+                passwordForm.controls.confirmPassword.hasError('required')
+              ) {
+                <mat-error>{{ i18nService.translate('PROFILE.PASSWORD.CONFIRM_REQUIRED') }}</mat-error>
+              } @else if (passwordForm.hasError('passwordsMismatch') && passwordForm.controls.confirmPassword.touched) {
+                <mat-error>{{ i18nService.translate('PROFILE.PASSWORD.MISMATCH') }}</mat-error>
+              }
+            </mat-form-field>
+
+            <div class="form-actions">
+              <button mat-raised-button color="primary" type="submit" [disabled]="isSaving()">
+                @if (isSaving()) {
+                  <mat-spinner diameter="20"></mat-spinner>
+                } @else {
+                  <mat-icon>lock_reset</mat-icon>
+                }
+                <span>{{ i18nService.translate('PROFILE.PASSWORD.SUBMIT') }}</span>
+              </button>
+            </div>
+          </form>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  } @else {
+    <div class="empty-state">
+      <mat-icon>person_off</mat-icon>
+      <p>{{ i18nService.translate('PROFILE.MESSAGES.NOT_AVAILABLE') }}</p>
+    </div>
+  }
+</div>

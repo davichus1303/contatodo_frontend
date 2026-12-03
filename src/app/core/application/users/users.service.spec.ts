@@ -106,6 +106,50 @@ describe('UsersService', () => {
     expect(httpMock.put).toHaveBeenCalledWith(`${USERS_URL}/u1`, { phoneNumber: '999' });
   });
 
+  it('should fetch the authenticated user profile and map role and company', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: {
+          ...rawUser,
+          role: {
+            id: 'r1',
+            name: 'Admin',
+            permissions: [],
+            isActive: true,
+            isDeleted: false,
+            createdDate: '2026-01-01',
+            updatedDate: '2026-01-01'
+          },
+          company: {
+            id: 'c1',
+            name: 'VichoBox',
+            isActive: true,
+            isDeleted: false
+          }
+        }
+      })
+    );
+
+    let user: User | undefined;
+    service.getCurrentUser().subscribe((response) => (user = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${USERS_URL}/me`);
+    expect(user?.email).toBe('ana@example.com');
+    expect(user?.role?.name).toBe('Admin');
+    expect(user?.company?.name).toBe('VichoBox');
+  });
+
+  it('should change the password through a PUT to the current user endpoint', () => {
+    httpMock.put.and.returnValue(of({ status: 200, message: 'OK', data: [] }));
+    const request = { currentPassword: 'secret123', newPassword: 'NewSecret#1' };
+
+    service.changePassword(request).subscribe();
+
+    expect(httpMock.put).toHaveBeenCalledWith(`${USERS_URL}/me/password`, request);
+  });
+
   it('should delete a user through DELETE without mapping the payload', () => {
     httpMock.delete.and.returnValue(of({ status: 200, message: 'OK', data: null }));
 

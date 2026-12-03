@@ -288,6 +288,7 @@ describe('createUser', () => {
       expect(result.value.phoneNumber).toBeUndefined();
       expect(result.value.active).toBeFalse();
       expect(result.value.role).toBeUndefined();
+      expect(result.value.company).toBeUndefined();
     }
   });
 
@@ -304,6 +305,38 @@ describe('createUser', () => {
     expect(result.ok).toBeFalse();
     if (!result.ok) {
       expect(result.error.map((currentError) => currentError.field)).toContain('role.id');
+    }
+  });
+
+  it('should map an embedded company', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      company: { id: 'c1', name: 'VichoBox', isActive: true, isDeleted: false }
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.company?.name).toBe('VichoBox');
+    }
+  });
+
+  it('should reject an invalid embedded company', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      company: { id: '', name: '' }
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('company.id');
     }
   });
 });

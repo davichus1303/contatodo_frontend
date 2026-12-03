@@ -7,6 +7,7 @@ import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
 import { mapUsers } from './user.mapper';
 import { UserRequest } from '../dto/user-request.dto';
+import { ChangePasswordRequest } from '../dto/change-password-request.dto';
 import { USERS_URL } from '../../config/api-routes.constants';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
@@ -52,6 +53,36 @@ export class UsersService {
     return this.http
       .get<ApiResponse<unknown>>(`${this.apiUrl}/${GENERAL_CONSTANTS.HTTP.SEGMENTS.CONTACTS}`)
       .pipe(map((response) => this.withMappedData(response, mapUsers(response.data))));
+  }
+
+  /**
+   * Retrieves the profile of the authenticated user.
+   *
+   * The profile is resolved by the backend from the session token, so the
+   * request carries no user identifier.
+   *
+   * @returns Observable with API response containing the current user.
+   */
+  getCurrentUser(): Observable<ApiResponse<User>> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/${GENERAL_CONSTANTS.HTTP.SEGMENTS.ME}`)
+      .pipe(map((response) => this.withMappedData(response, createUser(response.data))));
+  }
+
+  /**
+   * Changes the password of the authenticated user.
+   *
+   * The current password is sent so the backend can verify it before storing
+   * the new hash.
+   *
+   * @param request Change password request.
+   * @returns Observable with the API response of the change.
+   */
+  changePassword(request: ChangePasswordRequest): Observable<ApiResponse<unknown>> {
+    return this.http.put<ApiResponse<unknown>>(
+      `${this.apiUrl}/${GENERAL_CONSTANTS.HTTP.SEGMENTS.ME}/${GENERAL_CONSTANTS.HTTP.SEGMENTS.PASSWORD}`,
+      request
+    );
   }
 
   /**

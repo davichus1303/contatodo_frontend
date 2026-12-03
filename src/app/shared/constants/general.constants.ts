@@ -15,7 +15,9 @@ export const GENERAL_CONSTANTS = {
   // HTTP path segments, query parameters and headers shared across application services
   HTTP: {
     SEGMENTS: {
-      CONTACTS: 'contacts'
+      CONTACTS: 'contacts',
+      ME: 'me',
+      PASSWORD: 'password'
     },
     HEADERS: {
       USER_OID: 'userOid'
