@@ -29,6 +29,15 @@
   .right-section {
     display: flex;
     align-items: center;
+    gap: 0.25rem;
+
+    .profile-button {
+      color: #666;
+
+      &:hover {
+        color: #1565c0;
+      }
+    }
 
     .logout-button {
       color: #666;

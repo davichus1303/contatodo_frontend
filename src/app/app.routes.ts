@@ -12,6 +12,7 @@ import { RolesComponent } from './features/roles/roles.component';
 import { UsersComponent } from './features/users/users.component';
 import { CompanyCatalogComponent } from './features/company-catalog/company-catalog.component';
 import { AccessDeniedComponent } from './features/access-denied/access-denied.component';
+import { ProfileComponent } from './features/profile/profile.component';
 import { AuthGuard } from './core/guards/auth.guard';
 import { LoginGuard } from './core/guards/login.guard';
 import { PermissionGuard } from './core/guards/permission.guard';
@@ -87,6 +88,11 @@ export const routes: Routes = [
     component: CompanyCatalogComponent,
     canActivate: [AuthGuard, PermissionGuard],
     data: { permission: { moduleLink: '/companies' } }
+  },
+  {
+    path: 'profile',
+    component: ProfileComponent,
+    canActivate: [AuthGuard]
   },
   {
     path: 'forbidden',
