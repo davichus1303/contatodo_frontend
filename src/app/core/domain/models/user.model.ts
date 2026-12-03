@@ -22,6 +22,7 @@ export interface User {
   readonly createdDate: string;
   readonly updatedDate: string;
   readonly active: boolean;
+  readonly isFirstLogin?: boolean;
   readonly role?: Role | null;
   readonly company?: Company | null;
 }
@@ -113,6 +114,7 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
     createdDate: optionalString(raw['createdDate']) ?? '',
     updatedDate: optionalString(raw['updatedDate']) ?? '',
     active: raw['active'] === true,
+    isFirstLogin: raw['isFirstLogin'] === true || raw['firstLogin'] === true,
     role,
     company
   });

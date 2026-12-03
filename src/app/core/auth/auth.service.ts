@@ -6,9 +6,12 @@ import { STORAGE_PORT } from '../application/ports/storage.port';
 import { ApiResponse } from '../application/ports/api-response.interface';
 import { LoginResponse } from '../application/dto/login-response.dto';
 import { BASE_URL } from '../config/api-routes.constants';
+import { decodeJwtPayload } from './jwt-utils';
+import { parseJwtClaims } from './jwt-claims.model';
 
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user_info';
+const FIRST_LOGIN_COMPLETED_KEY = 'first_login_completed';
 
 /**
  * Application service managing the user session: login, logout and
@@ -43,6 +46,7 @@ export class AuthService {
     return this.http.post<ApiResponse<LoginResponse>>(`${BASE_URL}/login`, { email, password }).pipe(
       tap((response: ApiResponse<LoginResponse>) => {
         if (response.status === 200 && response.data?.token) {
+          this.removeFirstLoginCompleted();
           this.setToken(response.data.token);
           this.setUserInfo(response.data.user);
           this.isAuthenticatedSubject.next(true);
@@ -58,6 +62,7 @@ export class AuthService {
   logout(): void {
     this.removeToken();
     this.removeUserInfo();
+    this.removeFirstLoginCompleted();
     this.isAuthenticatedSubject.next(false);
     this.router.navigate(['/login']);
   }
@@ -98,6 +103,42 @@ export class AuthService {
   }
 
   /**
+   * Checks whether the authenticated user must complete the first-login
+   * password change flow.
+   *
+   * The flag is read from the JWT claim. A local completion marker is used so
+   * the user is unblocked immediately after changing the password, even before
+   * a new token is issued.
+   *
+   * @returns True when the user must change the password before using the app.
+   */
+  isFirstLogin(): boolean {
+    if (!this.isAuthenticated()) {
+      return false;
+    }
+    if (this.storage.getItem(FIRST_LOGIN_COMPLETED_KEY) === 'true') {
+      return false;
+    }
+    const token = this.getToken();
+    if (!token) {
+      return false;
+    }
+    try {
+      const claims = parseJwtClaims(decodeJwtPayload(token));
+      return claims.ok ? claims.value.isFirstLogin === true : false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Marks the first-login flow as completed for the current session.
+   */
+  completeFirstLogin(): void {
+    this.storage.setItem(FIRST_LOGIN_COMPLETED_KEY, 'true');
+  }
+
+  /**
    * Stores the JWT token.
    *
    * @param token JWT token.
@@ -127,6 +168,13 @@ export class AuthService {
    */
   private removeUserInfo(): void {
     this.storage.removeItem(USER_KEY);
+  }
+
+  /**
+   * Removes the local first-login completion marker.
+   */
+  private removeFirstLoginCompleted(): void {
+    this.storage.removeItem(FIRST_LOGIN_COMPLETED_KEY);
   }
 
   /**

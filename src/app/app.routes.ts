@@ -16,6 +16,7 @@ import { ProfileComponent } from './features/profile/profile.component';
 import { AuthGuard } from './core/guards/auth.guard';
 import { LoginGuard } from './core/guards/login.guard';
 import { PermissionGuard } from './core/guards/permission.guard';
+import { FirstLoginGuard } from './core/guards/first-login.guard';
 
 export const routes: Routes = [
   {
@@ -26,67 +27,67 @@ export const routes: Routes = [
   {
     path: 'sales',
     component: SalesComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/sales' } }
   },
   {
     path: 'sales-history',
     component: SalesHistoryComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/sales' } }
   },
   {
     path: 'products',
     component: ProductsComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/products' } }
   },
   {
     path: 'acquisitions',
     component: AcquisitionsComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/acquisitions' } }
   },
   {
     path: 'acquisitions/new',
     component: NewAcquisitionComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/acquisitions' } }
   },
   {
     path: 'acquisition-type-catalog',
     component: AcquisitionTypeCatalogComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/acquisition-type-catalog' } }
   },
   {
     path: 'unit-of-measure-catalog',
     component: UnitOfMeasureCatalogComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/unit-of-measure-catalog' } }
   },
   {
     path: 'deals-catalog',
     component: DealsCatalogComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/deals-catalog' } }
   },
   {
     path: 'roles',
     component: RolesComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/roles' } }
   },
   {
     path: 'users',
     component: UsersComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/users' } }
   },
   {
     path: 'companies',
     component: CompanyCatalogComponent,
-    canActivate: [AuthGuard, PermissionGuard],
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/companies' } }
   },
   {
@@ -97,7 +98,7 @@ export const routes: Routes = [
   {
     path: 'forbidden',
     component: AccessDeniedComponent,
-    canActivate: [AuthGuard]
+    canActivate: [AuthGuard, FirstLoginGuard]
   },
   {
     path: '',
