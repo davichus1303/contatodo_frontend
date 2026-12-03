@@ -39,6 +39,9 @@ export const GENERAL_CONSTANTS = {
   } as const,
   // Persistence keys owned by the application layer
   STORAGE: {
+    AUTH_TOKEN: 'auth_token',
+    USER_INFO: 'user_info',
+    FIRST_LOGIN_COMPLETED: 'first_login_completed',
     SELECTED_COMPANY_OID: 'selected_company_oid'
   },
   // Numbers

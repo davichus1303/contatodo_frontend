@@ -25,6 +25,7 @@ import { I18nService } from '@core/i18n/i18n.service';
 import { displayOrFallback } from '@shared/utils/display.utils';
 import { domainPassword } from '@shared/validators/domain.validators';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+import { AuthService } from '@core/auth/auth.service';
 
 /**
  * Reactive form model for the password change form.
@@ -74,6 +75,7 @@ export class ProfileComponent {
   private readonly usersService = inject(UsersService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly notifications = inject(NotificationService);
+  private readonly authService = inject(AuthService);
   readonly i18nService = inject(I18nService);
 
   readonly user = signal<User | null>(null);
@@ -82,6 +84,7 @@ export class ProfileComponent {
   readonly hideCurrentPassword = signal<boolean>(true);
   readonly hideNewPassword = signal<boolean>(true);
   readonly hideConfirmPassword = signal<boolean>(true);
+  readonly isFirstLoginRequired = signal<boolean>(this.authService.isFirstLogin());
 
   readonly passwordForm: FormGroup<PasswordFormModel> = this.formBuilder.group(
     {
@@ -198,6 +201,8 @@ export class ProfileComponent {
       next: () => {
         this.isSaving.set(false);
         this.passwordForm.reset();
+        this.authService.completeFirstLogin();
+        this.isFirstLoginRequired.set(false);
         this.notifications.success(this.i18nService.translate('PROFILE.PASSWORD.SUCCESS'));
       },
       error: (error: unknown) => {

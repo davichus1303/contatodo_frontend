@@ -11,6 +11,15 @@
       <mat-spinner diameter="40"></mat-spinner>
     </div>
   } @else if (profile) {
+    @if (isFirstLoginRequired()) {
+      <div class="first-login-info" role="alert">
+        <span>{{ i18nService.translate('PROFILE.FIRST_LOGIN_INFO') }}</span>
+      </div>
+      <div class="first-login-banner" role="alert">
+        <mat-icon>warning</mat-icon>
+        <span>{{ i18nService.translate('PROFILE.FIRST_LOGIN_REQUIRED') }}</span>
+      </div>
+    }
     <div class="profile-grid">
       <mat-card class="profile-card">
         <mat-card-header>

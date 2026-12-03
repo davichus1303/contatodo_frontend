@@ -106,6 +106,8 @@
   "PROFILE": {
     "TITLE": "Mi perfil",
     "SUBTITLE": "Consulta tu información y actualiza tu contraseña",
+    "FIRST_LOGIN_REQUIRED": "Por seguridad, es necesario cambiar la contraseña para poder usar el sistema",
+    "FIRST_LOGIN_INFO": "Esta es tu primera vez iniciando sesión. ¡Bienvenido/a!",
     "NO_DATA": "Sin información",
     "NO_ROLE": "Sin rol",
     "NO_COMPANY": "Sin empresa",
