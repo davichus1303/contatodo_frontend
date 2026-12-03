@@ -8,10 +8,7 @@ import { LoginResponse } from '../application/dto/login-response.dto';
 import { BASE_URL } from '../config/api-routes.constants';
 import { decodeJwtPayload } from './jwt-utils';
 import { parseJwtClaims } from './jwt-claims.model';
-
-const TOKEN_KEY = 'auth_token';
-const USER_KEY = 'user_info';
-const FIRST_LOGIN_COMPLETED_KEY = 'first_login_completed';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
  * Application service managing the user session: login, logout and
@@ -73,7 +70,7 @@ export class AuthService {
    * @returns JWT token or null.
    */
   getToken(): string | null {
-    return this.storage.getItem(TOKEN_KEY);
+    return this.storage.getItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN);
   }
 
   /**
@@ -82,7 +79,7 @@ export class AuthService {
    * @returns User information or null.
    */
   getUserInfo(): LoginResponse['user'] | null {
-    const userInfo = this.storage.getItem(USER_KEY);
+    const userInfo = this.storage.getItem(GENERAL_CONSTANTS.STORAGE.USER_INFO);
     if (!userInfo) {
       return null;
     }
@@ -116,7 +113,7 @@ export class AuthService {
     if (!this.isAuthenticated()) {
       return false;
     }
-    if (this.storage.getItem(FIRST_LOGIN_COMPLETED_KEY) === 'true') {
+    if (this.storage.getItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED) === 'true') {
       return false;
     }
     const token = this.getToken();
@@ -135,7 +132,7 @@ export class AuthService {
    * Marks the first-login flow as completed for the current session.
    */
   completeFirstLogin(): void {
-    this.storage.setItem(FIRST_LOGIN_COMPLETED_KEY, 'true');
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED, 'true');
   }
 
   /**
@@ -144,14 +141,14 @@ export class AuthService {
    * @param token JWT token.
    */
   private setToken(token: string): void {
-    this.storage.setItem(TOKEN_KEY, token);
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN, token);
   }
 
   /**
    * Removes the stored JWT token.
    */
   private removeToken(): void {
-    this.storage.removeItem(TOKEN_KEY);
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN);
   }
 
   /**
@@ -160,21 +157,21 @@ export class AuthService {
    * @param user User information.
    */
   private setUserInfo(user: LoginResponse['user']): void {
-    this.storage.setItem(USER_KEY, JSON.stringify(user));
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.USER_INFO, JSON.stringify(user));
   }
 
   /**
    * Removes stored user information.
    */
   private removeUserInfo(): void {
-    this.storage.removeItem(USER_KEY);
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.USER_INFO);
   }
 
   /**
    * Removes the local first-login completion marker.
    */
   private removeFirstLoginCompleted(): void {
-    this.storage.removeItem(FIRST_LOGIN_COMPLETED_KEY);
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED);
   }
 
   /**
