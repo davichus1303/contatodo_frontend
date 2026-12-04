@@ -32,6 +32,7 @@ export interface JwtClaims {
   readonly role?: string;
   readonly permissions: readonly JwtPermission[];
   readonly companyOid?: string;
+  readonly isFirstLogin: boolean;
 }
 
 /**
@@ -99,6 +100,7 @@ export function parseJwtClaims(raw: unknown): Result<JwtClaims, readonly DomainE
     roleName: optionalString(raw['roleName']),
     role: optionalString(raw['role']),
     permissions,
-    companyOid: optionalString(raw['companyOid'])
+    companyOid: optionalString(raw['companyOid']),
+    isFirstLogin: raw['isFirstLogin'] === true || raw['firstLogin'] === true
   });
 }

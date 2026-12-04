@@ -15,7 +15,9 @@ export const GENERAL_CONSTANTS = {
   // HTTP path segments, query parameters and headers shared across application services
   HTTP: {
     SEGMENTS: {
-      CONTACTS: 'contacts'
+      CONTACTS: 'contacts',
+      ME: 'me',
+      PASSWORD: 'password'
     },
     HEADERS: {
       USER_OID: 'userOid'
@@ -37,6 +39,9 @@ export const GENERAL_CONSTANTS = {
   } as const,
   // Persistence keys owned by the application layer
   STORAGE: {
+    AUTH_TOKEN: 'auth_token',
+    USER_INFO: 'user_info',
+    FIRST_LOGIN_COMPLETED: 'first_login_completed',
     SELECTED_COMPANY_OID: 'selected_company_oid'
   },
   // Numbers

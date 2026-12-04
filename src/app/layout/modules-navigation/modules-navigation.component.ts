@@ -114,6 +114,13 @@ export class ModulesNavigationComponent {
   }
 
   /**
+   * Navigates to the profile page of the authenticated user.
+   */
+  goToProfile(): void {
+    this.router.navigate(['/profile']);
+  }
+
+  /**
    * Logs out the current user.
    */
   logout(): void {

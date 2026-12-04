@@ -99,8 +99,52 @@
     "LOADING": "Cargando...",
     "NO_MODULES_AVAILABLE": "No hay módulos disponibles",
     "LOGOUT": "Cerrar sesión",
+    "PROFILE": "Mi perfil",
     "CATALOGS": "Catálogos",
     "BACK_TO_FULL_MENU": "Volver"
+  },
+  "PROFILE": {
+    "TITLE": "Mi perfil",
+    "SUBTITLE": "Consulta tu información y actualiza tu contraseña",
+    "FIRST_LOGIN_REQUIRED": "Por seguridad, es necesario cambiar la contraseña para poder usar el sistema",
+    "FIRST_LOGIN_INFO": "Esta es tu primera vez iniciando sesión. ¡Bienvenido/a!",
+    "NO_DATA": "Sin información",
+    "NO_ROLE": "Sin rol",
+    "NO_COMPANY": "Sin empresa",
+    "FIELDS": {
+      "NAME": "Nombre",
+      "USERNAME": "Usuario",
+      "EMAIL": "Correo",
+      "PHONE": "Teléfono",
+      "ROLE": "Rol",
+      "COMPANY": "Empresa",
+      "STATUS": "Estado",
+      "CREATED": "Fecha de alta"
+    },
+    "STATUS": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo"
+    },
+    "PASSWORD": {
+      "TITLE": "Cambiar contraseña",
+      "SUBTITLE": "Confirma tu contraseña actual y define una nueva",
+      "CURRENT_LABEL": "Contraseña actual",
+      "NEW_LABEL": "Nueva contraseña",
+      "CONFIRM_LABEL": "Confirmar nueva contraseña",
+      "CURRENT_REQUIRED": "La contraseña actual es obligatoria",
+      "NEW_REQUIRED": "La nueva contraseña es obligatoria",
+      "CONFIRM_REQUIRED": "Confirma la nueva contraseña",
+      "INVALID": "Debe tener al menos 8 caracteres, una mayúscula y un símbolo",
+      "MISMATCH": "Las contraseñas no coinciden",
+      "TOGGLE_VISIBILITY": "Mostrar u ocultar contraseña",
+      "SUBMIT": "Actualizar contraseña",
+      "SUCCESS": "Contraseña actualizada correctamente",
+      "ERROR": "Error al actualizar la contraseña"
+    },
+    "MESSAGES": {
+      "ERROR_LOADING": "Error al cargar tu perfil",
+      "NOT_AVAILABLE": "No se pudo cargar tu perfil"
+    }
   },
   "PRODUCTS": {
     "TITLE": "Productos",

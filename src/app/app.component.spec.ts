@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { AppComponent } from './app.component';
 
 describe('AppComponent', () => {
@@ -46,7 +47,7 @@ describe('AppComponent', () => {
   });
 
   it('should render the modules navigation when the user is authenticated', () => {
-    localStorage.setItem('auth_token', 'test-token');
+    localStorage.setItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN, 'test-token');
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 

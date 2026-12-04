@@ -3,12 +3,14 @@ import { isValidEmail } from '../validation/email.rule';
 import { err, ok, Result } from '../result';
 import { isBoolean, isNonEmptyString, isRecord, optionalString } from '../validation/primitive.rules';
 import { createRole, Role } from './role.model';
+import { Company, createCompany } from './company.model';
 
 /**
  * Authenticated user information stored with the session.
  *
- * When a user is listed in the users catalog the backend also resolves its
- * related {@link Role}; the login response leaves it undefined.
+ * When a user is listed in the users catalog or read as the current profile the
+ * backend also resolves its related {@link Role} and {@link Company}; the login
+ * response leaves them undefined.
  */
 export interface User {
   readonly id: string;
@@ -20,7 +22,9 @@ export interface User {
   readonly createdDate: string;
   readonly updatedDate: string;
   readonly active: boolean;
+  readonly isFirstLogin?: boolean;
   readonly role?: Role | null;
+  readonly company?: Company | null;
 }
 
 /**
@@ -30,7 +34,8 @@ export interface User {
  * `id`/`userName`/`name` must be non-empty strings and `email` must be a
  * valid email address. Text fields are normalized (trimmed), the optional
  * `phoneNumber` collapses to `undefined` when absent and the status flag is
- * coerced to a boolean. An embedded role, when present, is itself validated.
+ * coerced to a boolean. Embedded role and company objects, when present, are
+ * themselves validated.
  *
  * @param raw Raw payload, typically the `user` field of the login response.
  * @returns Successful result with the user, or every violation found.
@@ -80,6 +85,21 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
     }
   }
 
+  let company: Company | null | undefined;
+  const rawCompany = raw['company'];
+  if (rawCompany === undefined) {
+    company = undefined;
+  } else if (rawCompany === null) {
+    company = null;
+  } else {
+    const mappedCompany = createCompany(rawCompany);
+    if (mappedCompany.ok) {
+      company = mappedCompany.value;
+    } else {
+      errors.push(...mappedCompany.error.map((error) => domainError(`company.${error.field}`, error.message)));
+    }
+  }
+
   if (errors.length > 0) {
     return err(errors);
   }
@@ -94,6 +114,8 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
     createdDate: optionalString(raw['createdDate']) ?? '',
     updatedDate: optionalString(raw['updatedDate']) ?? '',
     active: raw['active'] === true,
-    role
+    isFirstLogin: raw['isFirstLogin'] === true || raw['firstLogin'] === true,
+    role,
+    company
   });
 }

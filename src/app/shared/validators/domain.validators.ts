@@ -1,6 +1,7 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { isValidEmail } from '@core/domain/validation/email.rule';
 import { isNonEmptyString } from '@core/domain/validation/primitive.rules';
+import { PASSWORD_PATTERN } from '@shared/constants/regex.constants';
 
 /**
  * Reactive-Forms adapter for the domain email rule.
@@ -18,6 +19,25 @@ export function domainEmail(): (control: AbstractControl<unknown>) => Validation
       return null;
     }
     return isValidEmail(value) ? null : { email: true };
+  };
+}
+
+/**
+ * Reactive-Forms adapter for the backend password rule.
+ *
+ * Requires at least one uppercase letter, one symbol and eight characters,
+ * mirroring {@code FieldValidator} on the server. Empty values are not
+ * rejected here: requiredness is a separate concern.
+ *
+ * @returns Validator function usable in reactive forms.
+ */
+export function domainPassword(): (control: AbstractControl<unknown>) => ValidationErrors | null {
+  return (control: AbstractControl<unknown>): ValidationErrors | null => {
+    const value = control.value;
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    return typeof value === 'string' && PASSWORD_PATTERN.test(value) ? null : { password: true };
   };
 }
 

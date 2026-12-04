@@ -6,9 +6,9 @@ import { STORAGE_PORT } from '../application/ports/storage.port';
 import { ApiResponse } from '../application/ports/api-response.interface';
 import { LoginResponse } from '../application/dto/login-response.dto';
 import { BASE_URL } from '../config/api-routes.constants';
-
-const TOKEN_KEY = 'auth_token';
-const USER_KEY = 'user_info';
+import { decodeJwtPayload } from './jwt-utils';
+import { parseJwtClaims } from './jwt-claims.model';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
  * Application service managing the user session: login, logout and
@@ -43,6 +43,7 @@ export class AuthService {
     return this.http.post<ApiResponse<LoginResponse>>(`${BASE_URL}/login`, { email, password }).pipe(
       tap((response: ApiResponse<LoginResponse>) => {
         if (response.status === 200 && response.data?.token) {
+          this.removeFirstLoginCompleted();
           this.setToken(response.data.token);
           this.setUserInfo(response.data.user);
           this.isAuthenticatedSubject.next(true);
@@ -58,6 +59,7 @@ export class AuthService {
   logout(): void {
     this.removeToken();
     this.removeUserInfo();
+    this.removeFirstLoginCompleted();
     this.isAuthenticatedSubject.next(false);
     this.router.navigate(['/login']);
   }
@@ -68,7 +70,7 @@ export class AuthService {
    * @returns JWT token or null.
    */
   getToken(): string | null {
-    return this.storage.getItem(TOKEN_KEY);
+    return this.storage.getItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN);
   }
 
   /**
@@ -77,7 +79,7 @@ export class AuthService {
    * @returns User information or null.
    */
   getUserInfo(): LoginResponse['user'] | null {
-    const userInfo = this.storage.getItem(USER_KEY);
+    const userInfo = this.storage.getItem(GENERAL_CONSTANTS.STORAGE.USER_INFO);
     if (!userInfo) {
       return null;
     }
@@ -98,19 +100,55 @@ export class AuthService {
   }
 
   /**
+   * Checks whether the authenticated user must complete the first-login
+   * password change flow.
+   *
+   * The flag is read from the JWT claim. A local completion marker is used so
+   * the user is unblocked immediately after changing the password, even before
+   * a new token is issued.
+   *
+   * @returns True when the user must change the password before using the app.
+   */
+  isFirstLogin(): boolean {
+    if (!this.isAuthenticated()) {
+      return false;
+    }
+    if (this.storage.getItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED) === 'true') {
+      return false;
+    }
+    const token = this.getToken();
+    if (!token) {
+      return false;
+    }
+    try {
+      const claims = parseJwtClaims(decodeJwtPayload(token));
+      return claims.ok ? claims.value.isFirstLogin === true : false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Marks the first-login flow as completed for the current session.
+   */
+  completeFirstLogin(): void {
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED, 'true');
+  }
+
+  /**
    * Stores the JWT token.
    *
    * @param token JWT token.
    */
   private setToken(token: string): void {
-    this.storage.setItem(TOKEN_KEY, token);
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN, token);
   }
 
   /**
    * Removes the stored JWT token.
    */
   private removeToken(): void {
-    this.storage.removeItem(TOKEN_KEY);
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN);
   }
 
   /**
@@ -119,14 +157,21 @@ export class AuthService {
    * @param user User information.
    */
   private setUserInfo(user: LoginResponse['user']): void {
-    this.storage.setItem(USER_KEY, JSON.stringify(user));
+    this.storage.setItem(GENERAL_CONSTANTS.STORAGE.USER_INFO, JSON.stringify(user));
   }
 
   /**
    * Removes stored user information.
    */
   private removeUserInfo(): void {
-    this.storage.removeItem(USER_KEY);
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.USER_INFO);
+  }
+
+  /**
+   * Removes the local first-login completion marker.
+   */
+  private removeFirstLoginCompleted(): void {
+    this.storage.removeItem(GENERAL_CONSTANTS.STORAGE.FIRST_LOGIN_COMPLETED);
   }
 
   /**
