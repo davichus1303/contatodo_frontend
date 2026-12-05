@@ -41,6 +41,8 @@ import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
 import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+import { SALES_CONSTANTS } from '@shared/constants/sales.constants';
 import {
   buildOfferText,
   calculateLineTotal,
@@ -49,12 +51,6 @@ import {
   formatNumber,
   roundMoney
 } from '../sale-pricing.utils';
-
-/** Maximum number of name matches offered to the operator. */
-const MAX_NAME_RESULTS = 3;
-
-/** Delay used to batch keystrokes before running the live product search. */
-const SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * A product line being assembled on the new sale page.
@@ -122,7 +118,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   readonly noSearchResults = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
 
-  readonly displayedColumns = ['quantity', 'product', 'promotion', 'price'];
+  readonly displayedColumns = GENERAL_CONSTANTS.TABLE_COLUMNS.SALE;
 
   readonly searchControl = this.fb.nonNullable.group({ search: '' });
   readonly quantityControl = this.fb.nonNullable.control(1, [Validators.required, Validators.min(1)]);
@@ -223,7 +219,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
     this.searchControl.controls.search.valueChanges
       .pipe(
         map((value) => value.trim()),
-        debounceTime(SEARCH_DEBOUNCE_MS),
+        debounceTime(SALES_CONSTANTS.SEARCH.DEBOUNCE_MS),
         switchMap((term) => this.resolveSearch(term)),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -291,7 +287,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   private loadNameMatches(term: string): Observable<void> {
     return this.productsService.getProductsByName(term, this.companyOid() ?? undefined).pipe(
       map((response) => {
-        const results = (response.data ?? []).slice(0, MAX_NAME_RESULTS);
+        const results = (response.data ?? []).slice(0, SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS);
         this.searchResults.set(results);
         this.noSearchResults.set(results.length === 0);
         this.isSearching.set(false);

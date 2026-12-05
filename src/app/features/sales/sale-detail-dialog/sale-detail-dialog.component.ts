@@ -7,6 +7,7 @@ import { MatTableModule } from '@angular/material/table';
 import { Sale } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
  * Data handed to the sale detail dialog.
@@ -39,7 +40,7 @@ export class SaleDetailDialogComponent {
   readonly data = inject<SaleDetailData>(MAT_DIALOG_DATA);
   readonly i18nService = inject(I18nService);
 
-  readonly displayedColumns = ['quantity', 'product', 'promotion', 'price'];
+  readonly displayedColumns = GENERAL_CONSTANTS.TABLE_COLUMNS.SALE;
 
   /**
    * Formats a number as currency.

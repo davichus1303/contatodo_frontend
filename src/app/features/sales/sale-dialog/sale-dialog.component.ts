@@ -350,14 +350,20 @@ export class SaleDialogComponent {
   }
 
   /**
-   * Loads the active offer for the selected product, if any.
+   * Loads the active offers for the selected product and keeps the highest
+   * tier, which carries the best per-product price.
    */
   private loadOffer(): void {
-    this.dealsService.getOfferByProduct(this.data.product.id, this.data.companyOid ?? undefined)
+    this.dealsService.getOffersByProduct(this.data.product.id, this.data.companyOid ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          this.offer.set(response.data ?? null);
+          const offers = response.data ?? [];
+          const best = offers.reduce<Deal | null>(
+            (current, offer) => (current === null || offer.quantity > current.quantity ? offer : current),
+            null
+          );
+          this.offer.set(best);
         },
         error: () => {
           this.offer.set(null);

@@ -156,7 +156,7 @@ describe('SaleDialogComponent', () => {
     isActive: true
   };
 
-  function build(data: SaleDialogData, units: UnitOfMeasure[] = sampleUnits, offer: unknown = {}): void {
+  function build(data: SaleDialogData, units: UnitOfMeasure[] = sampleUnits, offers: unknown[] = []): void {
     TestBed.configureTestingModule({
       imports: [SaleDialogComponent],
       providers: [
@@ -177,8 +177,8 @@ describe('SaleDialogComponent', () => {
     const unitsRequest = httpTesting.expectOne((req) => req.url.includes('/units-of-measure'));
     unitsRequest.flush({ status: 200, message: 'OK', data: units });
 
-    const offerRequest = httpTesting.expectOne((req) => req.url.includes('/deals/offerByProduct'));
-    offerRequest.flush({ status: 200, message: 'OK', data: offer });
+    const offersRequest = httpTesting.expectOne((req) => req.url.includes('/deals/offersByProduct'));
+    offersRequest.flush({ status: 200, message: 'OK', data: offers });
 
     fixture.detectChanges();
   }

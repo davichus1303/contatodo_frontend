@@ -1,5 +1,6 @@
 import { Deal } from '@core/domain/models/deal.model';
 import { Product } from '@core/domain/models/product.model';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
  * Rounds a monetary value to two decimals.
@@ -108,7 +109,7 @@ export function buildOfferText(
  */
 export function formatNumber(value: number): string {
   return Number.isFinite(value)
-    ? value.toLocaleString('es-PE', { maximumFractionDigits: 2 })
+    ? value.toLocaleString(GENERAL_CONSTANTS.CURRENCY.LOCALE, { maximumFractionDigits: 2 })
     : '0';
 }
 

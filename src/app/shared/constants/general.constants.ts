@@ -12,6 +12,10 @@ export const GENERAL_CONSTANTS = {
     LOCALE: 'es-PE',
     CURRENCY_CODE: 'PEN'
   },
+  // Table column definitions shared by sales views
+  TABLE_COLUMNS: {
+    SALE: ['quantity', 'product', 'promotion', 'price']
+  },
   // HTTP path segments, query parameters and headers shared across application services
   HTTP: {
     SEGMENTS: {
