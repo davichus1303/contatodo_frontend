@@ -1,43 +1,38 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatInputModule } from '@angular/material/input';
+import { MatCardModule } from '@angular/material/card';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatNativeDateModule } from '@angular/material/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
-import { NotificationService } from '@core/application/notifications/notification.service';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SalesService } from '@core/application/sales/sales.service';
-import { ExpensesService } from '@core/application/expenses/expenses.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { NotificationService } from '@core/application/notifications/notification.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
-import { Sale } from '@core/domain/models/sale.model';
-import { Company } from '@core/domain/models/company.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
-import { TotalExpensesResponse } from '@core/application/expenses/expenses.service';
+import { SalesService } from '@core/application/sales/sales.service';
+import { Company } from '@core/domain/models/company.model';
+import { Sale } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
+import { PermissionDirective } from '@shared/directives/permission.directive';
 import { formatCurrency as formatCurrencyUtil, formatDateISO } from '@shared/utils/format.utils';
-import { calculateProfit as calculateProfitUtil, formatSaleQuantity, getProfitColorClass as getProfitColorClassUtil } from '../sales.utils';
+import { SaleDetailDialogComponent, SaleDetailData } from '../sale-detail-dialog/sale-detail-dialog.component';
 import { SALES_HISTORY_CONSTANTS } from './sales-history.constants';
 
-/** Aggregated metrics shown in the summary panel. */
-interface HistorySummary {
-  readonly totalSales: number;
-  readonly totalRevenue: number;
-  readonly totalProfit: number;
-  readonly totalExpenses: number;
-  readonly grossProfit: number;
-  readonly profitBeforeTaxes: number;
-}
-
 /**
- * Sales History page component.
+ * Sales history page component.
+ *
+ * <p>Lists the sales of the selected date range with only the product count,
+ * final price, date and a details action. Cost and profit are never exposed in
+ * the UI.</p>
  */
 @Component({
   selector: 'app-sales-history',
@@ -45,14 +40,16 @@ interface HistorySummary {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatButtonModule,
-    MatInputModule,
+    MatCardModule,
+    MatDatepickerModule,
+    MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
+    MatNativeDateModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatDatepickerModule,
-    MatNativeDateModule
+    PermissionDirective
   ],
   templateUrl: './sales-history.component.html',
   styleUrls: ['./sales-history.component.scss'],
@@ -64,16 +61,20 @@ export class SalesHistoryComponent implements OnInit {
   readonly isLoading = signal<boolean>(false);
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
-  readonly summary = signal<HistorySummary>({
-    totalSales: 0,
-    totalRevenue: 0,
-    totalProfit: 0,
-    totalExpenses: 0,
-    grossProfit: 0,
-    profitBeforeTaxes: 0
-  });
 
   private readonly permissionService = inject(PermissionService);
+  private readonly salesService = inject(SalesService);
+  private readonly companiesService = inject(CompaniesService);
+  private readonly companySelection = inject(CompanySelectionService);
+  private readonly fb = inject(FormBuilder);
+  private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly i18nService = inject(I18nService);
+
+  readonly dateRangeForm: FormGroup;
+  readonly searchControl: FormGroup;
 
   /**
    * Whether the session may choose the owning company.
@@ -83,19 +84,6 @@ export class SalesHistoryComponent implements OnInit {
    * to its own company by the backend and must not choose another one.
    */
   readonly canSelectCompany = this.permissionService.isRoot();
-
-  dateRangeForm: FormGroup;
-  searchControl: FormGroup;
-
-  private salesService = inject(SalesService);
-  private expensesService = inject(ExpensesService);
-  private companiesService = inject(CompaniesService);
-  private companySelection = inject(CompanySelectionService);
-  private fb = inject(FormBuilder);
-  private readonly notifications = inject(NotificationService);
-  private router = inject(Router);
-  private destroyRef = inject(DestroyRef);
-  readonly i18nService = inject(I18nService);
 
   constructor() {
     const today = new Date();
@@ -132,22 +120,6 @@ export class SalesHistoryComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
         this.filterSales(value);
-      });
-
-    // Reload total expenses when date range changes
-    this.dateRangeForm.get('startDate')?.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (this.sales().length > 0) {
-          this.loadTotalExpenses();
-        }
-      });
-    this.dateRangeForm.get('endDate')?.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (this.sales().length > 0) {
-          this.loadTotalExpenses();
-        }
       });
   }
 
@@ -188,102 +160,48 @@ export class SalesHistoryComponent implements OnInit {
     const startDate = this.dateRangeForm.get('startDate')?.value;
     const endDate = this.dateRangeForm.get('endDate')?.value;
 
-    const formattedStartDate = this.getFormatedDate(startDate);
-    const formattedEndDate = this.getFormatedDate(endDate, SALES_HISTORY_CONSTANTS.DATE.DEFAULT_END_TIME);
+    const formattedStartDate = this.getFormattedDate(
+      startDate,
+      SALES_HISTORY_CONSTANTS.DATE.DEFAULT_START_TIME
+    );
+    const formattedEndDate = this.getFormattedDate(
+      endDate,
+      SALES_HISTORY_CONSTANTS.DATE.DEFAULT_END_TIME
+    );
 
-    this.salesService.getSalesByDateRange(formattedStartDate, formattedEndDate, this.companyOid() ?? undefined).subscribe({
-      next: (response: ApiResponse<Sale[]>) => {
-        this.sales.set(response.data || []);
-        this.filteredSales.set([...this.sales()]);
-        this.loadTotalExpenses();
-      },
-      error: () => {
-        this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SALES'));
-        this.isLoading.set(false);
-      }
-    });
+    this.salesService
+      .getSalesByDateRange(
+        formattedStartDate,
+        formattedEndDate,
+        this.companyOid() ?? undefined
+      )
+      .subscribe({
+        next: (response: ApiResponse<Sale[]>) => {
+          this.sales.set(response.data || []);
+          this.filteredSales.set([...this.sales()]);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SALES'));
+          this.isLoading.set(false);
+        }
+      });
   }
 
   /**
    * Formats a date to the required format for the API.
+   *
    * @param date The date to format.
    * @param defaultTime The default time to use if no time is provided.
    * @returns The formatted date.
    */
-  private getFormatedDate(date: Date, defaultTime: string = SALES_HISTORY_CONSTANTS.DATE.DEFAULT_START_TIME): Date {
+  private getFormattedDate(date: Date, defaultTime: string): Date {
     const datePart = formatDateISO(date);
-    const timePart = defaultTime;
-    return new Date(`${datePart}${SALES_HISTORY_CONSTANTS.DATE.DATE_TIME_SEPARATOR}${timePart}`);
+    return new Date(`${datePart}${SALES_HISTORY_CONSTANTS.DATE.DATE_TIME_SEPARATOR}${defaultTime}`);
   }
 
   /**
-   * Formats a date as YYYY-MM-DD string for the expenses API.
-   * @param date Date to format.
-   * @returns Formatted date string.
-   */
-  private formatDateForApi(date: Date): string {
-    return formatDateISO(date);
-  }
-
-  /**
-   * Loads total expenses for the selected date range using the new backend endpoint.
-   */
-  private loadTotalExpenses(): void {
-    const startDate = this.dateRangeForm.get('startDate')?.value;
-    const endDate = this.dateRangeForm.get('endDate')?.value;
-
-    const startDateStr = this.formatDateForApi(startDate);
-    const endDateStr = this.formatDateForApi(endDate);
-
-    this.expensesService.getTotalExpensesByDateRange({
-      startDate: startDateStr,
-      endDate: endDateStr
-    }).subscribe({
-      next: (response: ApiResponse<TotalExpensesResponse>) => {
-        this.rebuildSummary(response.data?.total || 0);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_EXPENSES'));
-        this.rebuildSummary(0);
-        this.isLoading.set(false);
-      }
-    });
-  }
-
-  /**
-   * Recomputes the summary panel from the loaded sales and the given expenses.
-   *
-   * @param totalExpenses Total expenses for the selected range.
-   */
-  private rebuildSummary(totalExpenses: number): void {
-    const sales = this.sales();
-
-    const totalProfit = sales.reduce((sum, sale) => {
-      const profit = calculateProfitUtil(sale.totalSalePrice, sale.totalCost);
-      return sum + profit;
-    }, 0);
-
-    const totalRevenue = sales.reduce((sum, sale) => sum + (sale.totalSalePrice || 0), 0);
-
-    // Gross Profit is the profit after considering the real cost of products sold
-    const grossProfit = totalProfit;
-
-    // Profit Before Taxes = Gross Profit - Total Expenses
-    const profitBeforeTaxes = grossProfit - totalExpenses;
-
-    this.summary.set({
-      totalSales: sales.length,
-      totalRevenue: totalRevenue,
-      totalProfit: totalProfit,
-      totalExpenses: totalExpenses,
-      grossProfit: grossProfit,
-      profitBeforeTaxes: profitBeforeTaxes
-    });
-  }
-
-  /**
-   * Filters sales based on search term.
+   * Filters sales by the product names they contain.
    *
    * @param searchTerm Search term.
    */
@@ -294,40 +212,34 @@ export class SalesHistoryComponent implements OnInit {
     }
 
     const term = searchTerm.toLowerCase();
-    this.filteredSales.set(this.sales().filter(sale =>
-      sale.productName?.toLowerCase().includes(term)
-    ));
+    this.filteredSales.set(
+      this.sales().filter((sale) =>
+        sale.products.some((product) => product.productName?.toLowerCase().includes(term))
+      )
+    );
   }
 
   /**
-   * Calculates profit for a sale.
+   * Returns the number of product lines in a sale.
    *
    * @param sale Sale data.
-   * @returns Profit value.
+   * @returns Product line count.
    */
-  calculateProfit(sale: Sale): number {
-    return calculateProfitUtil(sale.totalSalePrice, sale.totalCost);
+  productCount(sale: Sale): number {
+    return sale.products.length;
   }
 
   /**
-   * Gets profit color class.
+   * Opens the read-only detail dialog for a sale.
    *
-   * @param profit Profit value.
-   * @returns CSS class.
+   * @param sale Sale to display.
    */
-  getProfitColorClass(profit: number): string {
-    return getProfitColorClassUtil(profit);
-  }
-
-  /**
-   * Formats the sold quantity with the abbreviation of the unit of measure
-   * declared in the sale.
-   *
-   * @param sale Sale data.
-   * @returns Quantity followed by the unit abbreviation, or the plain quantity.
-   */
-  formatQuantity(sale: Sale): string {
-    return formatSaleQuantity(sale.quantity, sale.unitOfMeasureAbbrev);
+  openDetails(sale: Sale): void {
+    this.dialog.open<SaleDetailDialogComponent, SaleDetailData>(SaleDetailDialogComponent, {
+      width: '640px',
+      maxWidth: '95vw',
+      data: { sale }
+    });
   }
 
   /**
@@ -341,7 +253,7 @@ export class SalesHistoryComponent implements OnInit {
   }
 
   /**
-   * Navigates back to sales page.
+   * Navigates to the new sale page.
    */
   goToNewSale(): void {
     this.router.navigate(['/sales']);

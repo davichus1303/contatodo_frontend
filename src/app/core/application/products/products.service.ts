@@ -87,6 +87,48 @@ export class ProductsService {
   }
 
   /**
+   * Retrieves a product by barcode.
+   *
+   * @param barcode Manufacturer barcode.
+   * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @returns Observable with API response containing the product.
+   */
+  getProductByBarcode(barcode: string, companyOid?: string): Observable<ApiResponse<Product>> {
+    const encoded = encodeURIComponent(barcode);
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/barcode/${encoded}`, this.companyOptions(companyOid))
+      .pipe(map((response) => this.withMappedData(response, createProduct(response.data))));
+  }
+
+  /**
+   * Retrieves a product by code.
+   *
+   * @param code Product code.
+   * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @returns Observable with API response containing the product.
+   */
+  getProductByCode(code: string, companyOid?: string): Observable<ApiResponse<Product>> {
+    const encoded = encodeURIComponent(code);
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/code/${encoded}`, this.companyOptions(companyOid))
+      .pipe(map((response) => this.withMappedData(response, createProduct(response.data))));
+  }
+
+  /**
+   * Retrieves products whose name matches the given term.
+   *
+   * @param name Search term.
+   * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @returns Observable with API response containing the matching products.
+   */
+  getProductsByName(name: string, companyOid?: string): Observable<ApiResponse<Product[]>> {
+    const encoded = encodeURIComponent(name);
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/name/${encoded}`, this.companyOptions(companyOid))
+      .pipe(map((response) => this.withMappedData(response, mapProducts(response.data))));
+  }
+
+  /**
    * Creates a new product.
    *
    * @param product Product to create.
@@ -121,6 +163,10 @@ export class ProductsService {
    * @param mapped Result of mapping {@link ApiResponse.data}.
    * @returns API response whose `data` is the domain value.
    */
+  private companyOptions(companyOid?: string): { params: { [key: string]: string | undefined } } {
+    return { params: { [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid } };
+  }
+
   private withMappedData<T>(
     response: ApiResponse<unknown>,
     mapped: Result<T, readonly DomainError[]>

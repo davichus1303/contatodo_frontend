@@ -61,6 +61,29 @@ describe('DealsService', () => {
     expect(httpMock.get).toHaveBeenCalledWith(`${DEALS_URL}/activeNotDeleted`, { params: { companyOid: 'company-1' } });
   });
 
+  it('should fetch every offer tier for a product ordered by the backend', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawDeal] }));
+
+    let deals: Deal[] = [];
+    service.getOffersByProduct('product-1', 'company-1').subscribe((response) => (deals = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${DEALS_URL}/offersByProduct`, {
+      params: { companyOid: 'company-1', productOid: 'product-1' }
+    });
+    expect(deals[0].quantity).toBe(2.5);
+    expect(deals[0].price).toBe(120);
+  });
+
+  it('should fetch offers without a company scope for session-scoped reads', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [] }));
+
+    service.getOffersByProduct('product-1').subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${DEALS_URL}/offersByProduct`, {
+      params: { companyOid: undefined, productOid: 'product-1' }
+    });
+  });
+
   it('should create a deal and map the response', () => {
     const request: CreateDealRequest = {
       companyOid: 'company-1',

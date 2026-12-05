@@ -65,6 +65,27 @@ export class DealsService {
   }
 
   /**
+   * Retrieves every active, non-deleted offer for a product within a company.
+   *
+   * <p>Offers are unique per product and quantity, so a product may expose
+   * several tiers. The backend returns them ordered by quantity ascending.</p>
+   *
+   * @param productOid Product identifier.
+   * @param companyOid Company identifier, or undefined to use the session company.
+   * @returns Observable with API response containing the offers.
+   */
+  getOffersByProduct(productOid: string, companyOid?: string): Observable<ApiResponse<Deal[]>> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/offersByProduct`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+          productOid
+        }
+      })
+      .pipe(map((response) => this.withMappedData(response, mapDeals(response.data))));
+  }
+
+  /**
    * Creates a new deal.
    *
    * @param payload Deal creation payload.

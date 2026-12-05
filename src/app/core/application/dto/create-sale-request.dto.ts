@@ -1,13 +1,18 @@
 /**
- * DTO for creating a sale.
+ * Product line included when creating a sale.
  */
-export interface CreateSaleRequest {
+export interface CreateSaleProductRequest {
   productOid: string;
   quantity: number;
   unitOfMeasureOid: string;
-  isPack: boolean;
-  packSize?: number;
-  totalSalePrice: number;
+  partialPrice: number;
+}
+
+/**
+ * DTO for creating a sale.
+ */
+export interface CreateSaleRequest {
+  products: CreateSaleProductRequest[];
   notes?: string;
   companyOid?: string;
 }

@@ -624,16 +624,18 @@ export class SaleDialogComponent {
     }
 
     const unitOid = this.saleForm.get('unitOfMeasureOid')?.value;
-    const unit = typeof unitOid === 'string' ? this.unitsById().get(unitOid) : undefined;
 
     this.isLoading.set(true);
 
     const request: CreateSaleRequest = {
-      productOid: this.data.product.id,
-      quantity: this.saleForm.get('quantity')?.value,
-      unitOfMeasureOid: unitOid,
-      isPack: unit?.isPack === true,
-      totalSalePrice: this.saleForm.get('totalSalePrice')?.value,
+      products: [
+        {
+          productOid: this.data.product.id,
+          quantity: this.saleForm.get('quantity')?.value,
+          unitOfMeasureOid: unitOid,
+          partialPrice: this.saleForm.get('totalSalePrice')?.value
+        }
+      ],
       notes: this.saleForm.get('notes')?.value,
       companyOid: this.data.companyOid ?? undefined
     };

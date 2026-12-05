@@ -1,0 +1,586 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
+import { Router } from '@angular/router';
+import { Observable, catchError, debounceTime, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CompaniesService } from '@core/application/companies/companies.service';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { DealsService } from '@core/application/deals/deals.service';
+import { CreateSaleRequest } from '@core/application/dto/create-sale-request.dto';
+import { NotificationService } from '@core/application/notifications/notification.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
+import { extractApiErrorMessage } from '@core/application/ports/api-error';
+import { ApiResponse } from '@core/application/ports/api-response.interface';
+import { ProductsService } from '@core/application/products/products.service';
+import { SalesService } from '@core/application/sales/sales.service';
+import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
+import { Company } from '@core/domain/models/company.model';
+import { Deal } from '@core/domain/models/deal.model';
+import { Product } from '@core/domain/models/product.model';
+import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { I18nService } from '@core/i18n/i18n.service';
+import { openConfirmationDialog } from '@shared/utils/dialog.utils';
+import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
+import {
+  buildOfferText,
+  calculateLineTotal,
+  findApplicableOffer,
+  formatMoneyValue,
+  formatNumber,
+  roundMoney
+} from '../sale-pricing.utils';
+
+/** Maximum number of name matches offered to the operator. */
+const MAX_NAME_RESULTS = 3;
+
+/** Delay used to batch keystrokes before running the live product search. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * A product line being assembled on the new sale page.
+ */
+interface SaleLineDraft {
+  readonly product: Product;
+  readonly quantity: number;
+  readonly unitOfMeasureOid: string;
+  readonly unitOfMeasureName: string;
+  readonly offers: readonly Deal[];
+  readonly partialPrice: number;
+}
+
+/**
+ * New sale page.
+ *
+ * <p>Products are added through a single search box: a barcode or code match
+ * is added immediately, while a name match offers the closest products for the
+ * operator to pick. The quantity field only affects the next product added;
+ * adding an already present product increases its quantity and recalculates
+ * the partial price, applying the best offer tier reached.</p>
+ */
+@Component({
+  selector: 'app-new-sale',
+  standalone: true,
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+    MatTableModule
+  ],
+  templateUrl: './new-sale.component.html',
+  styleUrls: ['./new-sale.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class NewSaleComponent implements OnInit, AfterViewInit {
+  private readonly productsService = inject(ProductsService);
+  private readonly salesService = inject(SalesService);
+  private readonly dealsService = inject(DealsService);
+  private readonly companiesService = inject(CompaniesService);
+  private readonly companySelection = inject(CompanySelectionService);
+  private readonly unitOfMeasureCatalog = inject(UnitOfMeasureCatalogService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder);
+  readonly i18nService = inject(I18nService);
+
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly offersCache = new Map<string, readonly Deal[]>();
+
+  readonly lines = signal<SaleLineDraft[]>([]);
+  readonly units = signal<readonly UnitOfMeasure[]>([]);
+  readonly companies = signal<Company[]>([]);
+  readonly companyOid = signal<string | null>(this.companySelection.companyOid());
+  readonly searchResults = signal<Product[]>([]);
+  readonly isSearching = signal<boolean>(false);
+  readonly noSearchResults = signal<boolean>(false);
+  readonly isSaving = signal<boolean>(false);
+
+  readonly displayedColumns = ['quantity', 'product', 'promotion', 'price'];
+
+  readonly searchControl = this.fb.nonNullable.group({ search: '' });
+  readonly quantityControl = this.fb.nonNullable.control(1, [Validators.required, Validators.min(1)]);
+
+  readonly total = computed(() =>
+    roundMoney(this.lines().reduce((sum, line) => sum + line.partialPrice, 0))
+  );
+
+  /**
+   * Whether the session may choose the owning company.
+   *
+   * Only a root session sees the selector: it carries no company claim, so the
+   * company has to be picked explicitly. Every other session is already scoped
+   * to its own company by the backend.
+   */
+  readonly canSelectCompany = this.permissionService.isRoot();
+
+  /**
+   * Initializes the page: loads companies for a root session and the active
+   * units used to resolve each product's unit of measure.
+   */
+  ngOnInit(): void {
+    if (this.canSelectCompany) {
+      this.loadCompanies();
+    }
+
+    if (!this.canSelectCompany || this.companyOid()) {
+      this.loadUnits();
+    }
+
+    this.subscribeToSearch();
+  }
+
+  /**
+   * Focuses the search box once the view is ready.
+   */
+  ngAfterViewInit(): void {
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  /**
+   * Loads the active, non-deleted companies available to a root session.
+   */
+  private loadCompanies(): void {
+    this.companiesService.getActiveCompanies().subscribe({
+      next: (response: ApiResponse<Company[]>) => {
+        this.companies.set(response.data ?? []);
+      },
+      error: () => {
+        this.notifications.error(this.i18nService.translate('sales.errorLoadingCompanies'));
+      }
+    });
+  }
+
+  /**
+   * Loads the active units of measure used to resolve product units.
+   */
+  private loadUnits(): void {
+    this.unitOfMeasureCatalog
+      .getActiveUnits(this.companyOid() ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (units) => {
+          this.units.set(units);
+        },
+        error: () => {
+          this.units.set([]);
+          this.notifications.error(this.i18nService.translate('sales.errorLoadingUnits'));
+        }
+      });
+  }
+
+  /**
+   * Handles a company selection and restarts the in-progress sale.
+   *
+   * @param companyOid Selected company identifier, or an empty value to clear.
+   */
+  onCompanySelected(companyOid: string | null): void {
+    this.companyOid.set(companyOid);
+    this.companySelection.select(companyOid);
+    this.resetSale();
+    if (companyOid) {
+      this.loadUnits();
+      // The search box only renders once a company is picked, so it can only
+      // receive focus after the next change detection pass.
+      setTimeout(() => this.searchInput()?.nativeElement.focus());
+    }
+  }
+
+  /**
+   * Subscribes to the search box so every keystroke resolves a product.
+   *
+   * <p>The term is debounced and only the latest request is kept: an exact
+   * barcode or code match is added to the sale automatically, otherwise the
+   * closest name matches are offered.</p>
+   */
+  private subscribeToSearch(): void {
+    this.searchControl.controls.search.valueChanges
+      .pipe(
+        map((value) => value.trim()),
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        switchMap((term) => this.resolveSearch(term)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe();
+  }
+
+  /**
+   * Resolves a term into a sale product or a list of name matches.
+   *
+   * @param term Search term.
+   * @returns Observable that completes once the UI state is updated.
+   */
+  private resolveSearch(term: string): Observable<void> {
+    if (!term) {
+      this.searchResults.set([]);
+      this.noSearchResults.set(false);
+      this.isSearching.set(false);
+      return of(void 0);
+    }
+
+    this.searchResults.set([]);
+    this.noSearchResults.set(false);
+    this.isSearching.set(true);
+
+    return this.findExactProduct(term).pipe(
+      switchMap((product) => {
+        if (product) {
+          this.addProduct(product);
+          this.clearSearchInput();
+          this.isSearching.set(false);
+          return of(void 0);
+        }
+
+        return this.loadNameMatches(term);
+      })
+    );
+  }
+
+  /**
+   * Looks up an exact barcode match, falling back to the product code.
+   *
+   * @param term Search term.
+   * @returns Observable with the matching product, or null when none exists.
+   */
+  private findExactProduct(term: string): Observable<Product | null> {
+    return this.productsService
+      .getProductByBarcode(term, this.companyOid() ?? undefined)
+      .pipe(
+        map((response) => response.data ?? null),
+        catchError(() =>
+          this.productsService.getProductByCode(term, this.companyOid() ?? undefined).pipe(
+            map((response) => response.data ?? null),
+            catchError(() => of(null))
+          )
+        )
+      );
+  }
+
+  /**
+   * Loads the closest name matches for a search term.
+   *
+   * @param term Search term.
+   * @returns Observable that completes once the results are rendered.
+   */
+  private loadNameMatches(term: string): Observable<void> {
+    return this.productsService.getProductsByName(term, this.companyOid() ?? undefined).pipe(
+      map((response) => {
+        const results = (response.data ?? []).slice(0, MAX_NAME_RESULTS);
+        this.searchResults.set(results);
+        this.noSearchResults.set(results.length === 0);
+        this.isSearching.set(false);
+        return void 0;
+      }),
+      catchError(() => {
+        this.searchResults.set([]);
+        this.noSearchResults.set(true);
+        this.isSearching.set(false);
+        this.notifications.error(this.i18nService.translate('sales.errorLoadingProducts'));
+        return of(void 0);
+      })
+    );
+  }
+
+  /**
+   * Adds a picked name match to the sale.
+   *
+   * @param product Selected product.
+   */
+  selectSearchResult(product: Product): void {
+    this.addProduct(product);
+    this.searchResults.set([]);
+    this.noSearchResults.set(false);
+    this.clearSearchInput();
+  }
+
+  /**
+   * Adds a product to the sale using the pending quantity.
+   *
+   * <p>A repeated product merges into the existing line, increasing its
+   * quantity and recalculating the partial price with the offers reached.</p>
+   *
+   * @param product Product to add.
+   */
+  addProduct(product: Product): void {
+    const quantity = this.resolvePendingQuantity();
+
+    if (quantity <= 0) {
+      return;
+    }
+
+    this.ensureOffers(product)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((offers) => {
+        const line = this.buildLine(product, quantity, offers);
+        const existingIndex = this.lines().findIndex((current) => current.product.id === product.id);
+
+        if (existingIndex >= 0) {
+          const current = this.lines()[existingIndex];
+          const updated = this.buildLine(product, current.quantity + quantity, offers);
+          this.lines.update((lines) =>
+            lines.map((item, index) => (index === existingIndex ? updated : item))
+          );
+        } else {
+          this.lines.update((lines) => [...lines, line]);
+        }
+
+        this.quantityControl.setValue(1);
+      });
+  }
+
+  /**
+   * Resolves the offers of a product, caching the result per product.
+   *
+   * <p>A missing or failing offer lookup is treated as "no offers" so a deal
+   * problem never blocks the sale.</p>
+   *
+   * @param product Product whose offers are needed.
+   * @returns Observable with the product offers.
+   */
+  private ensureOffers(product: Product): Observable<readonly Deal[]> {
+    const cached = this.offersCache.get(product.id);
+
+    if (cached) {
+      return of(cached);
+    }
+
+    return this.dealsService
+      .getOffersByProduct(product.id, this.companyOid() ?? undefined)
+      .pipe(
+        map((response) => {
+          const offers = response.data ?? [];
+          this.offersCache.set(product.id, offers);
+          return offers;
+        }),
+        catchError(() => of([] as readonly Deal[]))
+      );
+  }
+
+  /**
+   * Builds a sale line from a product, quantity and its offers.
+   *
+   * @param product Product being sold.
+   * @param quantity Sold quantity.
+   * @param offers Offers available for the product.
+   * @returns Sale line draft.
+   */
+  private buildLine(product: Product, quantity: number, offers: readonly Deal[]): SaleLineDraft {
+    const unit = this.resolveUnit(product);
+
+    return {
+      product,
+      quantity,
+      unitOfMeasureOid: unit?.oid ?? '',
+      unitOfMeasureName: unit?.name ?? '',
+      offers,
+      partialPrice: calculateLineTotal(product, offers, quantity)
+    };
+  }
+
+  /**
+   * Resolves the unit of measure used by a product line.
+   *
+   * <p>The product's own units are preferred, falling back to the first active
+   * unit of the company when the product declares none.</p>
+   *
+   * @param product Product being sold.
+   * @returns Unit identifier and name, or null when the catalog is empty.
+   */
+  private resolveUnit(product: Product): { oid: string; name: string } | null {
+    const catalog = this.units();
+    const detail =
+      product.unitOfMeasureDetails?.find((item) => !item.isPack) ??
+      product.unitOfMeasureDetails?.[0];
+
+    if (detail) {
+      const match = catalog.find((unit) => unit.id === detail.oid);
+      return { oid: detail.oid, name: match?.name ?? detail.name };
+    }
+
+    for (const oid of product.unitOfMeasures ?? []) {
+      const match = catalog.find((unit) => unit.id === oid);
+      if (match) {
+        return { oid: match.id, name: match.name };
+      }
+    }
+
+    const first = catalog[0];
+    return first ? { oid: first.id, name: first.name } : null;
+  }
+
+  /**
+   * Resolves the quantity that the next added product will use.
+   *
+   * @returns A positive integer, or zero when the field is invalid.
+   */
+  private resolvePendingQuantity(): number {
+    const value = Number(this.quantityControl.value);
+
+    if (!Number.isFinite(value) || value <= 0) {
+      this.quantityControl.markAsTouched();
+      return 0;
+    }
+
+    return Math.floor(value);
+  }
+
+  /**
+   * Returns the promotion label of a line, when an offer applies.
+   *
+   * @param line Sale line.
+   * @returns Promotion label or an empty string.
+   */
+  promotionFor(line: SaleLineDraft): string {
+    const offer = findApplicableOffer(line.offers, line.quantity);
+    return offer ? `${formatNumber(offer.quantity)} x ${formatMoneyValue(offer.price)}$` : '';
+  }
+
+  /**
+   * Builds the offers box lines for every product with offers.
+   *
+   * @returns Offer descriptions.
+   */
+  offerTexts(): string[] {
+    const template = this.i18nService.translate('sales.offerText');
+
+    return this.lines()
+      .filter((line) => line.offers.length > 0)
+      .map((line) => {
+        const best = line.offers.reduce((current, offer) =>
+          offer.quantity > current.quantity ? offer : current
+        );
+        return buildOfferText(template, line.product.name, best, line.unitOfMeasureName);
+      });
+  }
+
+  /**
+   * Formats a number as currency.
+   *
+   * @param value Number to format.
+   * @returns Formatted currency string.
+   */
+  formatCurrency(value: number): string {
+    return formatCurrencyUtil(value);
+  }
+
+  /**
+   * Opens the cancel confirmation. Confirming clears the in-progress sale;
+   * dismissing the dialog leaves it untouched.
+   */
+  onCancel(): void {
+    const dialogRef = openConfirmationDialog(this.dialog, {
+      titleKey: 'sales.cancelConfirmTitle',
+      messageKey: 'sales.cancelConfirmMessage',
+      cancelKey: 'sales.keepSale',
+      confirmKey: 'sales.clearSale'
+    });
+
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.resetSale();
+        }
+      });
+  }
+
+  /**
+   * Submits the sale, clears the page and returns to the history on success.
+   */
+  onSave(): void {
+    if (this.isSaving() || this.lines().length === 0) {
+      return;
+    }
+
+    const missingUnit = this.lines().find((line) => !line.unitOfMeasureOid);
+    if (missingUnit) {
+      this.notifications.error(this.i18nService.translate('sales.errorLoadingUnits'));
+      return;
+    }
+
+    const totalCost = this.lines().reduce(
+      (sum, line) => sum + line.product.unitRealCost * line.quantity,
+      0
+    );
+    if (this.total() <= totalCost) {
+      this.notifications.error(this.i18nService.translate('sales.saleWithoutProfit'));
+      return;
+    }
+
+    const request: CreateSaleRequest = {
+      products: this.lines().map((line) => ({
+        productOid: line.product.id,
+        quantity: line.quantity,
+        unitOfMeasureOid: line.unitOfMeasureOid,
+        partialPrice: line.partialPrice
+      })),
+      companyOid: this.companyOid() ?? undefined
+    };
+
+    this.isSaving.set(true);
+    this.salesService
+      .createSale(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isSaving.set(false);
+          this.notifications.success(this.i18nService.translate('sales.saleCreated'));
+          this.resetSale();
+          this.router.navigate(['/sales']);
+        },
+        error: (error) => {
+          this.isSaving.set(false);
+          this.notifications.error(
+            extractApiErrorMessage(error, this.i18nService.translate('sales.errorCreatingSale'))
+          );
+        }
+      });
+  }
+
+  /**
+   * Clears the in-progress sale.
+   */
+  private resetSale(): void {
+    this.lines.set([]);
+    this.searchResults.set([]);
+    this.noSearchResults.set(false);
+    this.quantityControl.setValue(1);
+    this.clearSearchInput();
+    this.offersCache.clear();
+  }
+
+  /**
+   * Clears the search input.
+   */
+  private clearSearchInput(): void {
+    this.searchControl.controls.search.setValue('');
+  }
+
+}

@@ -223,9 +223,10 @@ describe('SaleDialogComponent', () => {
     fixture.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/sales'));
-    expect(request.request.body.unitOfMeasureOid).toBe('uom-lt');
-    expect(request.request.body.isPack).toBeFalse();
-    expect(request.request.body.quantity).toBe(2);
+    expect(request.request.body.products[0].unitOfMeasureOid).toBe('uom-lt');
+    expect(request.request.body.products[0].isPack).toBeUndefined();
+    expect(request.request.body.products[0].quantity).toBe(2);
+    expect(request.request.body.products[0].productOid).toBe('product-4');
   });
 
   it('should preselect the only unit declared by the product', () => {
@@ -274,9 +275,9 @@ describe('SaleDialogComponent', () => {
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/sales'));
     expect(request.request.method).toEqual('POST');
-    expect(request.request.body.unitOfMeasureOid).toBe('uom-lt');
-    expect(request.request.body.isPack).toBeFalse();
-    expect(request.request.body.packSize).toBeUndefined();
+    expect(request.request.body.products[0].unitOfMeasureOid).toBe('uom-lt');
+    expect(request.request.body.products[0].isPack).toBeUndefined();
+    expect(request.request.body.products[0].packSize).toBeUndefined();
   });
 
   it('should calculate cost and profit in base units for a pack unit', () => {
@@ -298,10 +299,10 @@ describe('SaleDialogComponent', () => {
     fixture.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/sales'));
-    expect(request.request.body.unitOfMeasureOid).toBe('uom-doc');
-    expect(request.request.body.isPack).toBeTrue();
-    expect(request.request.body.quantity).toBe(2);
-    expect(request.request.body.packSize).toBeUndefined();
+    expect(request.request.body.products[0].unitOfMeasureOid).toBe('uom-doc');
+    expect(request.request.body.products[0].isPack).toBeUndefined();
+    expect(request.request.body.products[0].quantity).toBe(2);
+    expect(request.request.body.products[0].packSize).toBeUndefined();
   });
 
   it('should not submit a pack sale whose quantity exceeds the available packs', () => {
@@ -360,6 +361,6 @@ describe('SaleDialogComponent', () => {
     fixture.detectChanges();
 
     const request = httpTesting.expectOne((req) => req.url.endsWith('/sales'));
-    expect(request.request.body.totalSalePrice).toBe(20);
+    expect(request.request.body.products[0].partialPrice).toBe(20);
   });
 });

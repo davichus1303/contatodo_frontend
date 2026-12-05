@@ -5,12 +5,21 @@ import { createSale } from './sale.model';
 import { createUser } from './user.model';
 
 describe('createSale', () => {
+  const validProduct = {
+    productOid: 'p1',
+    productName: 'Arroz',
+    quantity: 2,
+    unitOfMeasureOid: 'uom-1',
+    unitOfMeasureName: 'Unidad',
+    unitOfMeasureAbbrev: 'u',
+    partialPrice: 30
+  };
+
   const validSale = {
     id: 's1',
     saleNumber: 1,
-    productOid: 'p1',
-    userOid: 'u1',
-    quantity: 2,
+    products: [validProduct],
+    byUserOid: 'u1',
     totalCost: 16,
     originalTotalPrice: 30,
     totalSalePrice: 30,
@@ -26,6 +35,10 @@ describe('createSale', () => {
     expect(result.ok).toBeTrue();
     if (result.ok) {
       expect(result.value.totalSalePrice).toBe(30);
+      expect(result.value.products.length).toBe(1);
+      expect(result.value.products[0].productOid).toBe('p1');
+      expect(result.value.products[0].quantity).toBe(2);
+      expect(result.value.products[0].partialPrice).toBe(30);
     }
   });
 
@@ -39,7 +52,7 @@ describe('createSale', () => {
   });
 
   it('should reject non-numeric sale fields when present', () => {
-    const numericFields = ['saleNumber', 'quantity', 'totalCost', 'totalSalePrice'] as const;
+    const numericFields = ['saleNumber', 'totalCost', 'originalTotalPrice', 'totalSalePrice'] as const;
     for (const field of numericFields) {
       const result = createSale({ ...validSale, [field]: NaN });
 
@@ -50,53 +63,77 @@ describe('createSale', () => {
     }
   });
 
-  it('should require the identity and date fields', () => {
+  it('should require the identity, product and date fields', () => {
     const result = createSale({ id: 's1', saleNumber: 1 });
 
     expect(result.ok).toBeFalse();
     if (!result.ok) {
       const fields = result.error.map((currentError) => currentError.field);
-      expect(fields).toContain('productOid');
+      expect(fields).toContain('products');
       expect(fields).toContain('userOid');
       expect(fields).toContain('saleDate');
       expect(fields).toContain('createdDate');
     }
   });
 
-  it('should normalize optional productName and default blank notes to empty string', () => {
-    const result = createSale({ ...validSale, id: ' s1 ', productName: '  Arroz  ', notes: null });
+  it('should reject an empty products collection', () => {
+    const result = createSale({ ...validSale, products: [] });
 
-    expect(result.ok).toBeTrue();
-    if (result.ok) {
-      expect(result.value.id).toBe('s1');
-      expect(result.value.productName).toBe('Arroz');
-      expect(result.value.notes).toBe('');
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('products');
     }
   });
 
-  it('should keep the unit of measure fields when the payload declares them', () => {
+  it('should require every product line to carry a partial price', () => {
     const result = createSale({
       ...validSale,
-      unitOfMeasureOid: ' uom-1 ',
-      unitOfMeasureName: ' Unidad ',
-      unitOfMeasureAbbrev: ' u '
+      products: [{ productOid: 'p1', quantity: 2 }]
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('partialPrice');
+    }
+  });
+
+  it('should normalize optional productName and default blank notes to empty string', () => {
+    const result = createSale({
+      ...validSale,
+      id: ' s1 ',
+      products: [{ ...validProduct, productName: '  Arroz  ' }],
+      notes: null
     });
 
     expect(result.ok).toBeTrue();
     if (result.ok) {
-      expect(result.value.unitOfMeasureOid).toBe('uom-1');
-      expect(result.value.unitOfMeasureName).toBe('Unidad');
-      expect(result.value.unitOfMeasureAbbrev).toBe('u');
+      expect(result.value.id).toBe('s1');
+      expect(result.value.products[0].productName).toBe('Arroz');
+      expect(result.value.notes).toBe('');
     }
   });
 
-  it('should leave the unit of measure fields undefined for legacy sales', () => {
+  it('should keep the unit of measure fields when the product line declares them', () => {
     const result = createSale(validSale);
 
     expect(result.ok).toBeTrue();
     if (result.ok) {
-      expect(result.value.unitOfMeasureOid).toBeUndefined();
-      expect(result.value.unitOfMeasureAbbrev).toBeUndefined();
+      expect(result.value.products[0].unitOfMeasureOid).toBe('uom-1');
+      expect(result.value.products[0].unitOfMeasureName).toBe('Unidad');
+      expect(result.value.products[0].unitOfMeasureAbbrev).toBe('u');
+    }
+  });
+
+  it('should leave the unit of measure fields undefined for legacy sales', () => {
+    const result = createSale({
+      ...validSale,
+      products: [{ productOid: 'p1', quantity: 2, partialPrice: 30 }]
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.products[0].unitOfMeasureOid).toBeUndefined();
+      expect(result.value.products[0].unitOfMeasureAbbrev).toBeUndefined();
     }
   });
 });
