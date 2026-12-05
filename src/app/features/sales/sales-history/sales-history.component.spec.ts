@@ -3,6 +3,8 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
 import { SalesHistoryComponent } from './sales-history.component';
 import { PermissionService } from '@core/application/permissions/permission.service';
@@ -12,8 +14,8 @@ import { Company } from '@core/domain/models/company.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 
 /**
- * Regression coverage for the sales history loading flow and the root-only
- * company selector.
+ * Regression coverage for the sales history loading flow, the reduced card
+ * fields and the root-only company selector.
  *
  * A root session carries no company claim, so it must pick a company before
  * the history can be queried: the backend rejects an unscoped read. Every
@@ -30,13 +32,18 @@ describe('SalesHistoryComponent', () => {
     {
       id: 'sale-1',
       saleNumber: 1,
-      productOid: 'product-1',
-      productName: 'Ceviche',
+      products: [
+        {
+          productOid: 'product-1',
+          productName: 'Ceviche',
+          quantity: 2,
+          unitOfMeasureOid: 'uom-1',
+          unitOfMeasureName: 'Unidad',
+          unitOfMeasureAbbrev: 'u',
+          partialPrice: 18
+        }
+      ],
       userOid: 'user-1',
-      quantity: 2,
-      unitOfMeasureOid: 'uom-1',
-      unitOfMeasureName: 'Unidad',
-      unitOfMeasureAbbrev: 'u',
       totalCost: 8,
       originalTotalPrice: 20,
       totalSalePrice: 18,
@@ -48,10 +55,21 @@ describe('SalesHistoryComponent', () => {
     {
       id: 'sale-2',
       saleNumber: 2,
-      productOid: 'product-2',
-      productName: 'Arroz con pollo',
+      products: [
+        {
+          productOid: 'product-2',
+          productName: 'Arroz con pollo',
+          quantity: 1,
+          partialPrice: 7
+        },
+        {
+          productOid: 'product-3',
+          productName: 'Chicha',
+          quantity: 2,
+          partialPrice: 5
+        }
+      ],
       userOid: 'user-1',
-      quantity: 1,
       totalCost: 6,
       originalTotalPrice: 12,
       totalSalePrice: 12,
@@ -68,7 +86,8 @@ describe('SalesHistoryComponent', () => {
   ];
 
   const permissionMock = {
-    isRoot: jasmine.createSpy('isRoot').and.callFake(() => isRoot)
+    isRoot: jasmine.createSpy('isRoot').and.callFake(() => isRoot),
+    hasAccessByLink: jasmine.createSpy('hasAccessByLink').and.returnValue(of(true))
   };
 
   beforeEach(async () => {
@@ -113,17 +132,6 @@ describe('SalesHistoryComponent', () => {
     fixture.detectChanges();
   }
 
-  function flushTotalExpenses(total: number): void {
-    const request = httpTesting.expectOne((req) => req.url.includes('/total'));
-    expect(request.request.method).toEqual('POST');
-    request.flush({
-      status: 200,
-      message: 'OK',
-      data: { total }
-    } satisfies ApiResponse<{ total: number }>);
-    fixture.detectChanges();
-  }
-
   function flushCompanies(data: Company[]): void {
     const request = httpTesting.expectOne((req) => req.url.endsWith('/companies/active'));
     request.flush({ status: 200, message: 'OK', data } satisfies ApiResponse<Company[]>);
@@ -150,59 +158,75 @@ describe('SalesHistoryComponent', () => {
     it('should not render the company selector', () => {
       createComponent();
       flushSales([]);
-      flushTotalExpenses(0);
 
       expect(component.canSelectCompany).toBeFalse();
       expect(fixture.nativeElement.querySelector('.company-selector')).toBeNull();
     });
 
-    it('should render the sales grid once sales load (regression: isLoading signal mishandling)', () => {
+    it('should render the sales grid with the product count, final price and details action', () => {
       createComponent();
       flushSales(sampleSales);
-      flushTotalExpenses(50);
 
       expect(component.sales().length).toBe(2);
       expect(component.filteredSales().length).toBe(2);
-      expect(component.summary().totalSales).toBe(2);
-      expect(component.summary().totalExpenses).toBe(50);
 
-      const grid = fixture.nativeElement.querySelector('.sales-grid');
-      expect(grid).toBeTruthy();
-      expect(grid.textContent).toContain('Ceviche');
-      expect(grid.textContent).toContain('Arroz con pollo');
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('.sale-card')) as HTMLElement[];
+      expect(cards.length).toBe(2);
+
+      const firstCardValues = Array.from(cards[0].querySelectorAll('.detail-row .value')).map((value) =>
+        value.textContent?.trim()
+      );
+      const secondCardValues = Array.from(cards[1].querySelectorAll('.detail-row .value')).map((value) =>
+        value.textContent?.trim()
+      );
+
+      // Only the product count, final price and date are rendered.
+      expect(cards[0].querySelectorAll('.detail-row').length).toBe(3);
+      expect(firstCardValues[0]).toBe('1');
+      expect(secondCardValues[0]).toBe('2');
+      expect(cards[0].querySelector('.sale-footer button')).not.toBeNull();
     });
 
-    it('should append the unit abbreviation declared in each sale to the quantity', () => {
+    it('should not render hidden cost or profit fields', () => {
       createComponent();
       flushSales(sampleSales);
-      flushTotalExpenses(0);
 
-      const cards = Array.from(fixture.nativeElement.querySelectorAll('.sale-card')) as Element[];
-      const quantities = cards.map((card) => card.querySelector('.detail-row .value')?.textContent?.trim());
-
-      expect(quantities).toEqual(['2u', '1']);
+      const grid = fixture.nativeElement.querySelector('.sales-grid') as HTMLElement;
+      expect(grid.textContent).not.toContain('Costo');
+      expect(grid.textContent).not.toContain('Ganancia');
+      expect(grid.textContent).not.toContain('Precio Original');
     });
 
     it('should show the empty state when no sales exist for the range', () => {
       createComponent();
       flushSales([]);
-      flushTotalExpenses(0);
 
       expect(component.filteredSales().length).toBe(0);
       expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.sales-grid')).toBeFalsy();
     });
 
-    it('should filter sales matching the search term', () => {
+    it('should filter sales matching a product name inside the sale', () => {
       createComponent();
       flushSales(sampleSales);
-      flushTotalExpenses(50);
 
       component.searchControl.get('search')?.setValue('ceviche');
       fixture.detectChanges();
 
-      const visibleNames = component.filteredSales().map((sale: Sale) => sale.productName);
-      expect(visibleNames).toEqual(['Ceviche']);
+      const visibleIds = component.filteredSales().map((sale: Sale) => sale.id);
+      expect(visibleIds).toEqual(['sale-1']);
+    });
+
+    it('should open the detail dialog for a sale', () => {
+      createComponent();
+      flushSales(sampleSales);
+
+      component.openDetails(sampleSales[1]);
+      fixture.detectChanges();
+
+      const dialog = TestBed.inject(MatDialog);
+      expect(dialog.openDialogs.length).toBe(1);
+      dialog.closeAll();
     });
   });
 

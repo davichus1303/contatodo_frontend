@@ -1,0 +1,124 @@
+import { Deal } from '@core/domain/models/deal.model';
+import { Product } from '@core/domain/models/product.model';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+
+/**
+ * Rounds a monetary value to two decimals.
+ *
+ * @param value Value to round.
+ * @returns Rounded value.
+ */
+export function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Finds the offer tier that applies to a sold quantity.
+ *
+ * <p>A tier applies once the sold quantity reaches its threshold. When several
+ * tiers apply, the one with the highest threshold wins because it carries the
+ * best per-product price.</p>
+ *
+ * @param offers Offers available for the product.
+ * @param quantity Sold quantity.
+ * @returns The applicable offer, or null when none applies.
+ */
+export function findApplicableOffer(offers: readonly Deal[], quantity: number): Deal | null {
+  const eligible = offers.filter(
+    (offer) => Number.isFinite(offer.quantity) && offer.quantity > 0 && offer.quantity <= quantity
+  );
+
+  if (eligible.length === 0) {
+    return null;
+  }
+
+  return eligible.reduce((best, current) => (current.quantity > best.quantity ? current : best));
+}
+
+/**
+ * Resolves the per-product price for a quantity.
+ *
+ * <p>A deal's `quantity` and `price` form a package: the packaged price is the
+ * offer `price`, so the per-product price is `price / quantity`. Without an
+ * applicable offer the product's public price is used.</p>
+ *
+ * @param product Product being sold.
+ * @param offers Offers available for the product.
+ * @param quantity Sold quantity.
+ * @returns Per-product price.
+ */
+export function resolveUnitPrice(product: Product, offers: readonly Deal[], quantity: number): number {
+  const offer = findApplicableOffer(offers, quantity);
+
+  if (!offer || !Number.isFinite(offer.price) || offer.quantity <= 0) {
+    return product.unitPublicCost;
+  }
+
+  return offer.price / offer.quantity;
+}
+
+/**
+ * Calculates the partial price of a sale line.
+ *
+ * @param product Product being sold.
+ * @param offers Offers available for the product.
+ * @param quantity Sold quantity.
+ * @returns Partial price rounded to two decimals.
+ */
+export function calculateLineTotal(product: Product, offers: readonly Deal[], quantity: number): number {
+  return roundMoney(resolveUnitPrice(product, offers, quantity) * quantity);
+}
+
+/**
+ * Builds the human-readable offer description shown in the offers box.
+ *
+ * @param template Translation template with `{{name}}`, `{{quantity}}`,
+ * `{{price}}`, `{{from}}`, `{{unit}}` and `{{unitPrice}}` placeholders.
+ * @param productName Product name.
+ * @param offer Offer tier to describe.
+ * @param unitName Unit of measure name.
+ * @returns Resolved offer text.
+ */
+export function buildOfferText(
+  template: string,
+  productName: string,
+  offer: Deal,
+  unitName: string
+): string {
+  const unitPrice = offer.quantity > 0 ? offer.price / offer.quantity : offer.price;
+  const replacements: Record<string, string> = {
+    name: productName,
+    quantity: formatNumber(offer.quantity),
+    price: formatMoneyValue(offer.price),
+    from: formatNumber(offer.quantity),
+    unit: unitName,
+    unitPrice: formatMoneyValue(unitPrice)
+  };
+
+  return Object.entries(replacements).reduce(
+    (text, [key, value]) => text.replace(new RegExp(`{{\\s*${key}\\s*}}`, 'g'), value),
+    template
+  );
+}
+
+/**
+ * Formats a number without unnecessary decimals.
+ *
+ * @param value Number to format.
+ * @returns Formatted number.
+ */
+export function formatNumber(value: number): string {
+  return Number.isFinite(value)
+    ? value.toLocaleString(GENERAL_CONSTANTS.CURRENCY.LOCALE, { maximumFractionDigits: 2 })
+    : '0';
+}
+
+/**
+ * Formats a monetary value with two decimals.
+ *
+ * @param value Value to format.
+ * @returns Formatted value.
+ */
+export function formatMoneyValue(value: number): string {
+  return Number.isFinite(value) ? value.toFixed(2) : '0.00';
+}

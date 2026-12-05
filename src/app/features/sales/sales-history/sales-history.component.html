@@ -12,10 +12,11 @@
         </mat-select>
       </mat-form-field>
     </div>
-    <button 
-      mat-raised-button 
-      color="primary" 
+    <button
+      mat-raised-button
+      color="primary"
       (click)="goToNewSale()"
+      *appPermission="'/sales'"
       class="new-sale-btn">
       <mat-icon>add</mat-icon>
       {{ i18nService.translate('SALES_HISTORY.NEW_SALE') }}
@@ -27,91 +28,50 @@
     <form [formGroup]="searchControl">
       <mat-form-field appearance="outline" class="full-width">
         <mat-icon matPrefix>search</mat-icon>
-        <input 
-          matInput 
-          formControlName="search" 
+        <input
+          matInput
+          formControlName="search"
           [placeholder]="i18nService.translate('SALES_HISTORY.SEARCH_PLACEHOLDER')">
       </mat-form-field>
     </form>
   </div>
 
-  <!-- Date Filters and Summary -->
-  <div class="filters-summary-container">
-    <!-- Date Filters -->
-    <div class="date-filters">
-      <form [formGroup]="dateRangeForm">
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix>calendar_today</mat-icon>
-          <input 
-            matInput 
-            [matDatepicker]="startDatePicker" 
-            formControlName="startDate"
-            [placeholder]="i18nService.translate('SALES_HISTORY.START_DATE')">
-          <mat-datepicker-toggle matSuffix [for]="startDatePicker"></mat-datepicker-toggle>
-          <mat-datepicker #startDatePicker></mat-datepicker>
-        </mat-form-field>
+  <!-- Date Filters -->
+  <div class="date-filters">
+    <form [formGroup]="dateRangeForm">
+      <mat-form-field appearance="outline">
+        <mat-icon matPrefix>calendar_today</mat-icon>
+        <input
+          matInput
+          [matDatepicker]="startDatePicker"
+          formControlName="startDate"
+          [placeholder]="i18nService.translate('SALES_HISTORY.START_DATE')">
+        <mat-datepicker-toggle matSuffix [for]="startDatePicker"></mat-datepicker-toggle>
+        <mat-datepicker #startDatePicker></mat-datepicker>
+      </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix>event</mat-icon>
-          <input 
-            matInput 
-            [matDatepicker]="endDatePicker" 
-            formControlName="endDate"
-            [placeholder]="i18nService.translate('SALES_HISTORY.END_DATE')">
-          <mat-datepicker-toggle matSuffix [for]="endDatePicker"></mat-datepicker-toggle>
-          <mat-datepicker #endDatePicker></mat-datepicker>
-        </mat-form-field>
-      </form>
+      <mat-form-field appearance="outline">
+        <mat-icon matPrefix>event</mat-icon>
+        <input
+          matInput
+          [matDatepicker]="endDatePicker"
+          formControlName="endDate"
+          [placeholder]="i18nService.translate('SALES_HISTORY.END_DATE')">
+        <mat-datepicker-toggle matSuffix [for]="endDatePicker"></mat-datepicker-toggle>
+        <mat-datepicker #endDatePicker></mat-datepicker>
+      </mat-form-field>
+    </form>
 
-      <button 
-        mat-raised-button 
-        color="primary" 
-        (click)="onSearch()"
-        [disabled]="isLoading()"
-        class="search-btn">
-        <mat-icon *ngIf="!isLoading()">search</mat-icon>
-        <mat-spinner *ngIf="isLoading()" diameter="20"></mat-spinner>
-        <span *ngIf="!isLoading()">{{ i18nService.translate('SALES_HISTORY.SEARCH') }}</span>
-      </button>
-    </div>
-
-    <!-- Summary Panel -->
-    <div class="summary-panel" *ngIf="sales().length > 0">
-      <mat-card>
-        <mat-card-content>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_SALES') }}:</span>
-            <span class="summary-value">{{ summary().totalSales }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_REVENUE') }}:</span>
-            <span class="summary-value">{{ formatCurrency(summary().totalRevenue) }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_EXPENSES') }}:</span>
-            <span class="summary-value">{{ formatCurrency(summary().totalExpenses) }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_PROFIT') }}:</span>
-            <span class="summary-value" [ngClass]="getProfitColorClass(summary().totalProfit)">
-              {{ formatCurrency(summary().totalProfit) }}
-            </span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.GROSS_PROFIT') }}:</span>
-            <span class="summary-value" [ngClass]="getProfitColorClass(summary().grossProfit)">
-              {{ formatCurrency(summary().grossProfit) }}
-            </span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.PROFIT_BEFORE_TAXES') }}:</span>
-            <span class="summary-value" [ngClass]="getProfitColorClass(summary().profitBeforeTaxes)">
-              {{ formatCurrency(summary().profitBeforeTaxes) }}
-            </span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-    </div>
+    <button
+      mat-raised-button
+      color="primary"
+      (click)="onSearch()"
+      [disabled]="isLoading()"
+      class="search-btn">
+      <mat-icon *ngIf="!isLoading()">search</mat-icon>
+      <mat-spinner *ngIf="isLoading()" diameter="20"></mat-spinner>
+      <span *ngIf="!isLoading()">{{ i18nService.translate('SALES_HISTORY.SEARCH') }}</span>
+    </button>
   </div>
 
   <!-- Loading State -->
@@ -134,38 +94,26 @@
   <div class="sales-grid" *ngIf="!isLoading() && filteredSales().length > 0">
     <mat-card class="sale-card" *ngFor="let sale of filteredSales()">
       <mat-card-content>
-        <div class="sale-header">
-          <h3>{{ sale.productName || i18nService.translate('SALES_HISTORY.NOT_AVAILABLE') }}</h3>
-          <span class="sale-number">#{{ sale.saleNumber }}</span>
+        <div class="detail-row">
+          <span class="label">{{ i18nService.translate('sales.productCount') }}:</span>
+          <span class="value">{{ productCount(sale) }}</span>
         </div>
-        
-        <div class="sale-details">
-          <div class="detail-row">
-            <span class="label">{{ i18nService.translate('SALES_HISTORY.QUANTITY') }}:</span>
-            <span class="value">{{ formatQuantity(sale) }}</span>
-          </div>
-          
-          <div class="detail-row">
-            <span class="label">{{ i18nService.translate('SALES_HISTORY.ORIGINAL_PRICE') }}:</span>
-            <span class="value">{{ formatCurrency(sale.originalTotalPrice) }}</span>
-          </div>
-          
-          <div class="detail-row">
-            <span class="label">{{ i18nService.translate('SALES_HISTORY.FINAL_PRICE') }}:</span>
-            <span class="value">{{ formatCurrency(sale.totalSalePrice) }}</span>
-          </div>
-          
-          <div class="detail-row profit-row">
-            <span class="label">{{ i18nService.translate('SALES_HISTORY.PROFIT') }}:</span>
-            <span class="value" [ngClass]="getProfitColorClass(calculateProfit(sale))">
-              {{ formatCurrency(calculateProfit(sale)) }}
-            </span>
-          </div>
+
+        <div class="detail-row">
+          <span class="label">{{ i18nService.translate('SALES_HISTORY.FINAL_PRICE') }}:</span>
+          <span class="value">{{ formatCurrency(sale.totalSalePrice) }}</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="label">{{ i18nService.translate('sales.date') }}:</span>
+          <span class="value">{{ sale.saleDate | date:'medium' }}</span>
         </div>
 
         <div class="sale-footer">
-          <span class="sale-date">{{ sale.saleDate | date:'medium' }}</span>
-          <span class="sale-notes" *ngIf="sale.notes">{{ sale.notes }}</span>
+          <button mat-stroked-button color="primary" (click)="openDetails(sale)">
+            <mat-icon>visibility</mat-icon>
+            {{ i18nService.translate('sales.details') }}
+          </button>
         </div>
       </mat-card-content>
     </mat-card>

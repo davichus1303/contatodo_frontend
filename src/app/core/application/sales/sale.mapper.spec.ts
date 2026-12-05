@@ -4,10 +4,18 @@ describe('mapSales', () => {
   const validSale = {
     id: 's1',
     saleNumber: 1,
-    productOid: 'p1',
-    productName: 'Arroz',
+    products: [
+      {
+        productOid: 'p1',
+        productName: 'Arroz',
+        quantity: 2,
+        unitOfMeasureOid: 'uom-1',
+        unitOfMeasureName: 'Unidad',
+        unitOfMeasureAbbrev: 'u',
+        partialPrice: 30
+      }
+    ],
     byUserOid: 'u1',
-    quantity: 2,
     totalCost: 16,
     originalTotalPrice: 30,
     totalSalePrice: 30,
@@ -18,13 +26,20 @@ describe('mapSales', () => {
   };
 
   it('should map a valid collection to domain sales', () => {
-    const result = mapSales([validSale, { ...validSale, id: 's2', productName: null }]);
+    const result = mapSales([
+      validSale,
+      {
+        ...validSale,
+        id: 's2',
+        products: [{ ...validSale.products[0], productName: undefined }]
+      }
+    ]);
 
     expect(result.ok).toBeTrue();
     if (result.ok) {
       expect(result.value.length).toBe(2);
-      expect(result.value[0].productName).toBe('Arroz');
-      expect(result.value[1].productName).toBeUndefined();
+      expect(result.value[0].products[0].productName).toBe('Arroz');
+      expect(result.value[1].products[0].productName).toBeUndefined();
     }
   });
 

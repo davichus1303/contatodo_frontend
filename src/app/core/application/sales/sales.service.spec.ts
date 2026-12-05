@@ -16,10 +16,18 @@ describe('SalesService', () => {
   const rawSale = {
     id: ' s1 ',
     saleNumber: 1,
-    productOid: 'p1',
-    productName: 'Arroz',
+    products: [
+      {
+        productOid: 'p1',
+        productName: 'Arroz',
+        quantity: 2,
+        unitOfMeasureOid: 'uom-1',
+        unitOfMeasureName: 'Unidad',
+        unitOfMeasureAbbrev: 'u',
+        partialPrice: 30
+      }
+    ],
     byUserOid: 'u1',
-    quantity: 2,
     totalCost: 16,
     originalTotalPrice: 30,
     totalSalePrice: 30,
@@ -41,11 +49,15 @@ describe('SalesService', () => {
 
   it('should create a sale through a POST and map the response', () => {
     const request: CreateSaleRequest = {
-      productOid: 'p1',
-      quantity: 2,
-      unitOfMeasureOid: 'uom-1',
-      isPack: false,
-      totalSalePrice: 30
+      products: [
+        {
+          productOid: 'p1',
+          quantity: 2,
+          unitOfMeasureOid: 'uom-1',
+          partialPrice: 30
+        }
+      ],
+      notes: 'primera venta'
     };
     httpMock.post.and.returnValue(of({ status: 200, message: 'OK', data: rawSale }));
 
@@ -54,6 +66,7 @@ describe('SalesService', () => {
 
     expect(httpMock.post).toHaveBeenCalledWith(SALES_URL, request);
     expect(sale?.id).toBe('s1');
+    expect(sale?.products[0].productOid).toBe('p1');
   });
 
   it('should fetch today sales and deliver mapped domain sales', () => {
@@ -63,7 +76,7 @@ describe('SalesService', () => {
     service.getTodaySales().subscribe((response) => (sales = response.data));
 
     expect(httpMock.get).toHaveBeenCalledWith(SALES_URL, jasmine.any(Object));
-    expect(sales[0].productName).toBe('Arroz');
+    expect(sales[0].products[0].productName).toBe('Arroz');
   });
 
   it('should send the companyOid parameter when a company is provided for today sales', () => {

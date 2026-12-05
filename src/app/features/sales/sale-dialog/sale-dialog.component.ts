@@ -350,14 +350,20 @@ export class SaleDialogComponent {
   }
 
   /**
-   * Loads the active offer for the selected product, if any.
+   * Loads the active offers for the selected product and keeps the highest
+   * tier, which carries the best per-product price.
    */
   private loadOffer(): void {
-    this.dealsService.getOfferByProduct(this.data.product.id, this.data.companyOid ?? undefined)
+    this.dealsService.getOffersByProduct(this.data.product.id, this.data.companyOid ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          this.offer.set(response.data ?? null);
+          const offers = response.data ?? [];
+          const best = offers.reduce<Deal | null>(
+            (current, offer) => (current === null || offer.quantity > current.quantity ? offer : current),
+            null
+          );
+          this.offer.set(best);
         },
         error: () => {
           this.offer.set(null);
@@ -624,16 +630,18 @@ export class SaleDialogComponent {
     }
 
     const unitOid = this.saleForm.get('unitOfMeasureOid')?.value;
-    const unit = typeof unitOid === 'string' ? this.unitsById().get(unitOid) : undefined;
 
     this.isLoading.set(true);
 
     const request: CreateSaleRequest = {
-      productOid: this.data.product.id,
-      quantity: this.saleForm.get('quantity')?.value,
-      unitOfMeasureOid: unitOid,
-      isPack: unit?.isPack === true,
-      totalSalePrice: this.saleForm.get('totalSalePrice')?.value,
+      products: [
+        {
+          productOid: this.data.product.id,
+          quantity: this.saleForm.get('quantity')?.value,
+          unitOfMeasureOid: unitOid,
+          partialPrice: this.saleForm.get('totalSalePrice')?.value
+        }
+      ],
       notes: this.saleForm.get('notes')?.value,
       companyOid: this.data.companyOid ?? undefined
     };

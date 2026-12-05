@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './features/login/login.component';
-import { SalesComponent } from './features/sales/sales.component';
 import { SalesHistoryComponent } from './features/sales/sales-history/sales-history.component';
+import { NewSaleComponent } from './features/sales/new-sale/new-sale.component';
 import { ProductsComponent } from './features/products/products.component';
 import { AcquisitionsComponent } from './features/acquisitions/acquisitions.component';
 import { NewAcquisitionComponent } from './features/acquisitions/new-acquisition/new-acquisition.component';
@@ -26,15 +26,20 @@ export const routes: Routes = [
   },
   {
     path: 'sales',
-    component: SalesComponent,
+    component: NewSaleComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/sales' } }
+  },
+  {
+    path: 'sales/new',
+    redirectTo: '/sales',
+    pathMatch: 'full'
   },
   {
     path: 'sales-history',
     component: SalesHistoryComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
-    data: { permission: { moduleLink: '/sales' } }
+    data: { permission: { moduleLink: '/sales-history' } }
   },
   {
     path: 'products',

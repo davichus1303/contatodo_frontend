@@ -24,11 +24,12 @@ function buildToken(payload: Record<string, unknown>): string {
 
 const productsModule: Module = { id: 'm1', name: 'Productos', link: '/products' };
 const salesModule: Module = { id: 'm2', name: 'Ventas', link: '/sales' };
+const salesHistoryModule: Module = { id: 'm3', name: 'Historial de Ventas', link: '/sales-history' };
 
 const moduleResponse: ApiResponse<Module[]> = {
   status: 200,
   message: 'OK',
-  data: [productsModule, salesModule]
+  data: [productsModule, salesModule, salesHistoryModule]
 };
 
 describe('PermissionService', () => {
@@ -172,6 +173,25 @@ describe('PermissionService', () => {
       );
 
       service.hasAccessByLink('/unknown', 'view').subscribe((allowed) => {
+        expect(allowed).toBeFalse();
+      });
+    });
+
+    it('should allow the sales module but deny the sales history to a role with only view and create on sales', () => {
+      getTokenSpy.and.returnValue(
+        buildToken({
+          sub: 'seller@example.com',
+          roleName: 'Seller',
+          permissionOfRole: [
+            { moduleOid: 'm2', permissions: { create: true, update: false, delete: false, view: true } }
+          ]
+        })
+      );
+
+      service.hasAccessByLink('/sales', 'view').subscribe((allowed) => {
+        expect(allowed).toBeTrue();
+      });
+      service.hasAccessByLink('/sales-history', 'view').subscribe((allowed) => {
         expect(allowed).toBeFalse();
       });
     });

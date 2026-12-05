@@ -1,0 +1,57 @@
+.sale-detail-dialog {
+  min-width: 520px;
+}
+
+.detail-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+
+  .label {
+    font-weight: 500;
+    color: #666;
+  }
+
+  .value {
+    font-weight: 600;
+  }
+}
+
+.sale-table {
+  width: 100%;
+  margin-top: 16px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  overflow: hidden;
+
+  th {
+    background-color: #f5f5f5;
+    font-weight: 600;
+  }
+}
+
+.total-box {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 20px;
+
+  .total-label {
+    font-weight: 500;
+  }
+
+  .total-value {
+    font-weight: 700;
+  }
+}
+
+mat-dialog-content {
+  padding-bottom: 8px;
+}
+
+mat-dialog-actions {
+  padding-bottom: 16px;
+}
