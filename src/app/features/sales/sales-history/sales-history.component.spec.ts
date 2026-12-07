@@ -9,7 +9,7 @@ import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
 import { SalesHistoryComponent } from './sales-history.component';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
-import { Sale } from '@core/domain/models/sale.model';
+import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
 import { Company } from '@core/domain/models/company.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 
@@ -85,6 +85,15 @@ describe('SalesHistoryComponent', () => {
     { id: 'company-2', name: 'Globex', isActive: true, isDeleted: false }
   ];
 
+  const sampleSummary: SaleHistorySummary = {
+    totalSales: 2,
+    totalRevenue: 30,
+    totalCost: 14,
+    grossProfit: 16,
+    totalExpenses: 5,
+    netProfit: 11
+  };
+
   const permissionMock = {
     isRoot: jasmine.createSpy('isRoot').and.callFake(() => isRoot),
     hasAccessByLink: jasmine.createSpy('hasAccessByLink').and.returnValue(of(true))
@@ -121,7 +130,7 @@ describe('SalesHistoryComponent', () => {
     fixture.detectChanges();
   }
 
-  function flushSales(data: Sale[]): void {
+  function flushSales(data: Sale[], summary: SaleHistorySummary = sampleSummary): void {
     const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
     expect(request.request.method).toEqual('GET');
     request.flush({
@@ -129,6 +138,15 @@ describe('SalesHistoryComponent', () => {
       message: 'OK',
       data
     } satisfies ApiResponse<Sale[]>);
+
+    const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+    expect(summaryRequest.request.method).toEqual('GET');
+    summaryRequest.flush({
+      status: 200,
+      message: 'OK',
+      data: summary
+    } satisfies ApiResponse<SaleHistorySummary>);
+
     fixture.detectChanges();
   }
 
@@ -195,6 +213,36 @@ describe('SalesHistoryComponent', () => {
       expect(grid.textContent).not.toContain('Costo');
       expect(grid.textContent).not.toContain('Ganancia');
       expect(grid.textContent).not.toContain('Precio Original');
+    });
+
+    it('should render the summary box with the totals returned by the backend', () => {
+      createComponent();
+      flushSales(sampleSales);
+
+      const panel = fixture.nativeElement.querySelector('.summary-panel') as HTMLElement;
+      expect(panel).toBeTruthy();
+      expect(panel.querySelectorAll('.summary-item').length).toBe(6);
+      expect(component.summary()).toEqual(sampleSummary);
+    });
+
+    it('should request the summary for the same date range as the sales', () => {
+      createComponent();
+
+      const salesRequest = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+      const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+
+      expect(summaryRequest.request.params.get('startDate')).toBe(
+        salesRequest.request.params.get('startDate')
+      );
+      expect(summaryRequest.request.params.get('endDate')).toBe(
+        salesRequest.request.params.get('endDate')
+      );
+      expect(summaryRequest.request.params.has('companyOid')).toBeFalse();
+
+      const payload = { status: 200, message: 'OK', data: [] };
+      salesRequest.flush(payload);
+      summaryRequest.flush(payload);
+      fixture.detectChanges();
     });
 
     it('should show the empty state when no sales exist for the range', () => {
@@ -277,6 +325,9 @@ describe('SalesHistoryComponent', () => {
 
       const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
       expect(request.request.params.get('companyOid')).toBe('company-2');
+
+      const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+      expect(summaryRequest.request.params.get('companyOid')).toBe('company-2');
     });
 
     it('should inherit the company selected in /sales and load the history right away', () => {
@@ -287,6 +338,9 @@ describe('SalesHistoryComponent', () => {
 
       const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
       expect(request.request.params.get('companyOid')).toBe('company-1');
+
+      const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+      expect(summaryRequest.request.params.get('companyOid')).toBe('company-1');
     });
 
     it('should persist a company chosen in the history for the sales page to inherit', () => {

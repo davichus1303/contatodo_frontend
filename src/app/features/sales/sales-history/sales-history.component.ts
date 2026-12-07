@@ -20,12 +20,23 @@ import { PermissionService } from '@core/application/permissions/permission.serv
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { SalesService } from '@core/application/sales/sales.service';
 import { Company } from '@core/domain/models/company.model';
-import { Sale } from '@core/domain/models/sale.model';
+import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { PermissionDirective } from '@shared/directives/permission.directive';
 import { formatCurrency as formatCurrencyUtil, formatDateISO } from '@shared/utils/format.utils';
 import { SaleDetailDialogComponent, SaleDetailData } from '../sale-detail-dialog/sale-detail-dialog.component';
+import { getProfitColorClass as getProfitColorClassUtil } from '../sales.utils';
 import { SALES_HISTORY_CONSTANTS } from './sales-history.constants';
+
+/** Empty summary shown until the backend responds. */
+const EMPTY_SUMMARY: SaleHistorySummary = {
+  totalSales: 0,
+  totalRevenue: 0,
+  totalCost: 0,
+  grossProfit: 0,
+  totalExpenses: 0,
+  netProfit: 0
+};
 
 /**
  * Sales history page component.
@@ -58,6 +69,7 @@ import { SALES_HISTORY_CONSTANTS } from './sales-history.constants';
 export class SalesHistoryComponent implements OnInit {
   readonly sales = signal<Sale[]>([]);
   readonly filteredSales = signal<Sale[]>([]);
+  readonly summary = signal<SaleHistorySummary>(EMPTY_SUMMARY);
   readonly isLoading = signal<boolean>(false);
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
@@ -169,6 +181,8 @@ export class SalesHistoryComponent implements OnInit {
       SALES_HISTORY_CONSTANTS.DATE.DEFAULT_END_TIME
     );
 
+    this.loadSummary(formattedStartDate, formattedEndDate);
+
     this.salesService
       .getSalesByDateRange(
         formattedStartDate,
@@ -184,6 +198,26 @@ export class SalesHistoryComponent implements OnInit {
         error: () => {
           this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SALES'));
           this.isLoading.set(false);
+        }
+      });
+  }
+
+  /**
+   * Loads the aggregated summary for the same date range as the history.
+   *
+   * @param startDate Start date.
+   * @param endDate End date.
+   */
+  private loadSummary(startDate: Date, endDate: Date): void {
+    this.salesService
+      .getHistorySummary(startDate, endDate, this.companyOid() ?? undefined)
+      .subscribe({
+        next: (response: ApiResponse<SaleHistorySummary>) => {
+          this.summary.set(response.data);
+        },
+        error: () => {
+          this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SUMMARY'));
+          this.summary.set(EMPTY_SUMMARY);
         }
       });
   }
@@ -250,6 +284,16 @@ export class SalesHistoryComponent implements OnInit {
    */
   formatCurrency(value: number): string {
     return formatCurrencyUtil(value);
+  }
+
+  /**
+   * Gets the CSS class that colors a profit value by its sign.
+   *
+   * @param profit Profit value.
+   * @returns CSS class for the value.
+   */
+  getProfitColorClass(profit: number): string {
+    return getProfitColorClassUtil(profit);
   }
 
   /**
