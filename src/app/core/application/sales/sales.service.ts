@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { HTTP_PORT } from '../ports/http.port';
 import { ApiResponse } from '../ports/api-response.interface';
-import { Sale, createSale } from '../../domain/models/sale.model';
+import { Sale, SaleHistorySummary, createSale, createSaleHistorySummary } from '../../domain/models/sale.model';
 import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
 import { mapSales } from './sale.mapper';
@@ -76,6 +76,37 @@ export class SalesService {
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
+  }
+
+  /**
+   * Retrieves the aggregated summary of the history for a date range.
+   *
+   * <p>The backend uses the same company and date range as the history list,
+   * includes the expenses of the range and computes the gross and net profit.
+   * The company scope only takes effect for sessions without a company claim.</p>
+   *
+   * @param startDate Start date.
+   * @param endDate End date.
+   * @param companyOid Owning company, or undefined to use the session company.
+   * @returns Observable with API response containing the history summary.
+   */
+  getHistorySummary(
+    startDate: Date,
+    endDate: Date,
+    companyOid?: string
+  ): Observable<ApiResponse<SaleHistorySummary>> {
+    const startStr = formatDateISO(startDate);
+    const endStr = formatDateISO(endDate);
+
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/history-summary`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: startStr,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: endStr,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid
+        }
+      })
+      .pipe(map((response) => this.withMappedData(response, createSaleHistorySummary(response.data))));
   }
 
   /**

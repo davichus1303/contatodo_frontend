@@ -74,6 +74,42 @@
     </button>
   </div>
 
+  <!-- Summary Panel -->
+  <div class="summary-panel" *ngIf="!isLoading() && (!canSelectCompany || companyOid())">
+    <mat-card>
+      <mat-card-content>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_SALES') }}:</span>
+          <span class="summary-value">{{ summary().totalSales }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_REVENUE') }}:</span>
+          <span class="summary-value">{{ formatCurrency(summary().totalRevenue) }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_COST') }}:</span>
+          <span class="summary-value">{{ formatCurrency(summary().totalCost) }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.TOTAL_EXPENSES') }}:</span>
+          <span class="summary-value">{{ formatCurrency(summary().totalExpenses) }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.GROSS_PROFIT') }}:</span>
+          <span class="summary-value" [ngClass]="getProfitColorClass(summary().grossProfit)">
+            {{ formatCurrency(summary().grossProfit) }}
+          </span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">{{ i18nService.translate('SALES_HISTORY.NET_PROFIT') }}:</span>
+          <span class="summary-value" [ngClass]="getProfitColorClass(summary().netProfit)">
+            {{ formatCurrency(summary().netProfit) }}
+          </span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
   <!-- Loading State -->
   <div class="loading-container" *ngIf="isLoading()">
     <mat-spinner diameter="40"></mat-spinner>

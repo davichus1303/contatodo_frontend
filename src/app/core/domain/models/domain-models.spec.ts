@@ -1,7 +1,7 @@
 import { createAcquisitionType } from './acquisition-type.model';
 import { createAcquisition } from './acquisition.model';
 import { createModule } from './module.model';
-import { createSale } from './sale.model';
+import { createSale, createSaleHistorySummary } from './sale.model';
 import { createUser } from './user.model';
 
 describe('createSale', () => {
@@ -135,6 +135,43 @@ describe('createSale', () => {
       expect(result.value.products[0].unitOfMeasureOid).toBeUndefined();
       expect(result.value.products[0].unitOfMeasureAbbrev).toBeUndefined();
     }
+  });
+});
+
+describe('createSaleHistorySummary', () => {
+  const validSummary = {
+    totalSales: 2,
+    totalRevenue: 30,
+    totalCost: 14,
+    grossProfit: 16,
+    totalExpenses: 5,
+    netProfit: 11
+  };
+
+  it('should accept a valid summary and preserve every field', () => {
+    const result = createSaleHistorySummary(validSummary);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.totalSales).toBe(2);
+      expect(result.value.grossProfit).toBe(16);
+      expect(result.value.totalExpenses).toBe(5);
+      expect(result.value.netProfit).toBe(11);
+    }
+  });
+
+  it('should reject non-numeric metrics', () => {
+    const result = createSaleHistorySummary({ ...validSummary, netProfit: 'nope' });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('netProfit');
+    }
+  });
+
+  it('should reject a payload that is not an object', () => {
+    expect(createSaleHistorySummary(null).ok).toBeFalse();
+    expect(createSaleHistorySummary([]).ok).toBeFalse();
   });
 });
 

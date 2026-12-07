@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { SalesService } from './sales.service';
 import { HTTP_PORT } from '../ports/http.port';
-import { Sale } from '../../domain/models/sale.model';
+import { Sale, SaleHistorySummary } from '../../domain/models/sale.model';
 import { CreateSaleRequest } from '../dto/create-sale-request.dto';
 import { SALES_URL } from '../../config/api-routes.constants';
 
@@ -114,6 +114,49 @@ describe('SalesService', () => {
         params: jasmine.objectContaining({ companyOid: 'company-2' })
       })
     );
+  });
+
+  it('should fetch the history summary for the date range and map it', () => {
+    const rawSummary = {
+      totalSales: 2,
+      totalRevenue: 30,
+      totalCost: 14,
+      grossProfit: 16,
+      totalExpenses: 5,
+      netProfit: 11
+    };
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: rawSummary }));
+
+    let summary: SaleHistorySummary | undefined;
+    service
+      .getHistorySummary(new Date('2026-08-01T00:00:00'), new Date('2026-08-31T23:59:59'), 'company-1')
+      .subscribe((response) => (summary = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/history-summary`,
+      jasmine.objectContaining({
+        params: jasmine.objectContaining({
+          startDate: '2026-08-01',
+          endDate: '2026-08-31',
+          companyOid: 'company-1'
+        })
+      })
+    );
+    expect(summary?.netProfit).toBe(11);
+    expect(summary?.grossProfit).toBe(16);
+  });
+
+  it('should emit through the error channel when the history summary violates the contract', () => {
+    httpMock.get.and.returnValue(
+      of({ status: 200, message: 'OK', data: { totalSales: 2, netProfit: 'nope' } })
+    );
+
+    let errored = false;
+    service
+      .getHistorySummary(new Date('2026-08-01T00:00:00'), new Date('2026-08-31T23:59:59'))
+      .subscribe({ error: () => (errored = true) });
+
+    expect(errored).toBeTrue();
   });
 
   it('should emit through the error channel when a sale violates the contract', () => {
