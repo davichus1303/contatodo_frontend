@@ -48,7 +48,27 @@
     "selectCompanyPrompt": "Selecciona una compañía para ver sus productos disponibles",
     "errorLoadingCompanies": "Error cargando las compañías",
     "offer": "Oferta",
-    "numOffers": "Num. ofertas"
+    "numOffers": "Num. ofertas",
+    "newSaleTitle": "Nueva Venta",
+    "back": "Volver",
+    "searchByNameOrCode": "Buscar por nombre, código o código de barras",
+    "addProduct": "Agregar",
+    "promotion": "Promoción",
+    "finalPrice": "Precio final",
+    "total": "Total",
+    "emptySale": "Aún no has agregado productos a la venta",
+    "noSearchResults": "No se encontraron productos con ese criterio",
+    "date": "Fecha",
+    "productCount": "Cantidad de productos",
+    "details": "Detalles",
+    "close": "Cerrar",
+    "saleDetailTitle": "Detalle de venta",
+    "cancelConfirmTitle": "Cancelar venta",
+    "cancelConfirmMessage": "¿Seguro que deseas cancelar esta venta? Se perderán los productos agregados.",
+    "keepSale": "Continuar venta",
+    "clearSale": "Sí, cancelar",
+    "errorLoadingUnits": "Error cargando las unidades de medida",
+    "offerText": "Oferta: El producto “{{name}}” tiene oferta “{{quantity}}” x “{{price}}”$ y a partir de “{{from}}” {{unit}} el precio baja a “{{unitPrice}}”$ por producto"
   },
   "toolbar": {
     "logout": "Cerrar sesión"

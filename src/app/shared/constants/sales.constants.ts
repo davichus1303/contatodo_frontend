@@ -9,6 +9,11 @@ export const SALES_CONSTANTS = {
     ERROR_LOADING_COMPANIES: 'Error loading companies',
     ERROR_LOADING_UNITS: 'Error loading units of measure'
   },
+  // Sale search behavior
+  SEARCH: {
+    DEBOUNCE_MS: 300,
+    MAX_NAME_RESULTS: 3
+  },
   // Sale domain model invariants backed by the transport payload contract.
   // The backend reports the owning user under `byUserOid`, tolerating the
   // legacy `userOid` alias on reads.

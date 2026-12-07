@@ -4,18 +4,26 @@ import { isFiniteNumber, isNonEmptyString, isRecord, optionalString } from '../v
 import { SALES_CONSTANTS } from '@shared/constants/sales.constants';
 
 /**
+ * Product line belonging to a sale.
+ */
+export interface SaleProduct {
+  readonly productOid: string;
+  readonly productName?: string;
+  readonly quantity: number;
+  readonly unitOfMeasureOid?: string;
+  readonly unitOfMeasureName?: string;
+  readonly unitOfMeasureAbbrev?: string;
+  readonly partialPrice: number;
+}
+
+/**
  * Sale entity of the sales domain.
  */
 export interface Sale {
   readonly id: string;
   readonly saleNumber: number;
-  readonly productOid: string;
-  readonly productName?: string;
+  readonly products: readonly SaleProduct[];
   readonly userOid: string;
-  readonly quantity: number;
-  readonly unitOfMeasureOid?: string;
-  readonly unitOfMeasureName?: string;
-  readonly unitOfMeasureAbbrev?: string;
   readonly totalCost: number;
   readonly originalTotalPrice: number;
   readonly totalSalePrice: number;
@@ -29,13 +37,13 @@ export interface Sale {
  * Builds a validated {@link Sale} from raw transport data.
  *
  * Load-bearing invariants are enforced: the payload must be an object, the
- * identity/date fields must be non-empty strings and every monetary/quantity
- * field must be a finite number. The owning user comes from the backend's
- * `byUserOid` field, falling back to `userOid` for tolerance. The optional
- * `productName` collapses to `undefined` when absent and `notes` defaults to
- * an empty string so partial payloads never leak invalid values. The unit of
- * measure fields are optional because legacy sales were registered without a
- * unit.
+ * identity/date fields must be non-empty strings, every monetary/quantity
+ * field must be a finite number and the sale must carry at least one product
+ * line. The owning user comes from the backend's `byUserOid` field, falling
+ * back to `userOid` for tolerance. The optional text fields collapse to
+ * `undefined` when absent and `notes` defaults to an empty string so partial
+ * payloads never leak invalid values. Line units of measure are optional
+ * because legacy sales were registered without one.
  *
  * @param raw Raw payload, typically an API list item.
  * @returns Successful result with the sale, or every violation found.
@@ -50,7 +58,7 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
   const rawUserOid =
     raw[SALES_CONSTANTS.MODEL.FIELDS.BY_USER_OID] ?? raw[SALES_CONSTANTS.MODEL.FIELDS.USER_OID];
 
-  for (const field of ['id', 'productOid', 'saleDate', 'createdDate', 'updatedDate'] as const) {
+  for (const field of ['id', 'saleDate', 'createdDate', 'updatedDate'] as const) {
     if (!isNonEmptyString(raw[field])) {
       errors.push(domainError(field, `Sale ${field} must be a non-empty string.`));
     }
@@ -64,7 +72,6 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
 
   const numericFields = [
     'saleNumber',
-    'quantity',
     'totalCost',
     'originalTotalPrice',
     'totalSalePrice'
@@ -75,6 +82,8 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
     }
   }
 
+  const products = normalizeProducts(raw['products'], errors);
+
   if (errors.length > 0) {
     return err(errors);
   }
@@ -82,13 +91,8 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
   return ok({
     id: (raw['id'] as string).trim(),
     saleNumber: raw['saleNumber'] as number,
-    productOid: (raw['productOid'] as string).trim(),
-    productName: optionalString(raw['productName']),
+    products,
     userOid: (rawUserOid as string).trim(),
-    quantity: raw['quantity'] as number,
-    unitOfMeasureOid: optionalString(raw['unitOfMeasureOid']),
-    unitOfMeasureName: optionalString(raw['unitOfMeasureName']),
-    unitOfMeasureAbbrev: optionalString(raw['unitOfMeasureAbbrev']),
     totalCost: raw['totalCost'] as number,
     originalTotalPrice: raw['originalTotalPrice'] as number,
     totalSalePrice: raw['totalSalePrice'] as number,
@@ -97,4 +101,57 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
     createdDate: (raw['createdDate'] as string).trim(),
     updatedDate: (raw['updatedDate'] as string).trim()
   });
+}
+
+/**
+ * Normalizes and validates the product lines of a sale.
+ *
+ * @param raw Raw `products` value.
+ * @param errors Collection where validation violations are recorded.
+ * @returns Validated product lines.
+ */
+function normalizeProducts(raw: unknown, errors: DomainError[]): readonly SaleProduct[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    errors.push(domainError('products', 'Sale products must be a non-empty array.'));
+    return [];
+  }
+
+  const products: SaleProduct[] = [];
+
+  raw.forEach((item, index) => {
+    if (!isRecord(item)) {
+      errors.push(domainError('products', `Sale products[${index}] must be an object.`));
+      return;
+    }
+
+    if (!isNonEmptyString(item['productOid'])) {
+      errors.push(domainError('productOid', `Sale products[${index}].productOid must be a non-empty string.`));
+    }
+    if (!isFiniteNumber(item['quantity'])) {
+      errors.push(domainError('quantity', `Sale products[${index}].quantity must be a finite number.`));
+    }
+    if (!isFiniteNumber(item['partialPrice'])) {
+      errors.push(domainError('partialPrice', `Sale products[${index}].partialPrice must be a finite number.`));
+    }
+
+    if (
+      !isNonEmptyString(item['productOid']) ||
+      !isFiniteNumber(item['quantity']) ||
+      !isFiniteNumber(item['partialPrice'])
+    ) {
+      return;
+    }
+
+    products.push({
+      productOid: (item['productOid'] as string).trim(),
+      productName: optionalString(item['productName']),
+      quantity: item['quantity'] as number,
+      unitOfMeasureOid: optionalString(item['unitOfMeasureOid']),
+      unitOfMeasureName: optionalString(item['unitOfMeasureName']),
+      unitOfMeasureAbbrev: optionalString(item['unitOfMeasureAbbrev']),
+      partialPrice: item['partialPrice'] as number
+    });
+  });
+
+  return products;
 }

@@ -45,23 +45,24 @@ export class DealsService {
   }
 
   /**
-   * Retrieves the active, non-deleted deal for a product within a company.
+   * Retrieves every active, non-deleted offer for a product within a company.
    *
-   * <p>Returns {@code null} when no offer exists for the given product.</p>
+   * <p>Offers are unique per product and quantity, so a product may expose
+   * several tiers. The backend returns them ordered by quantity ascending.</p>
    *
    * @param productOid Product identifier.
    * @param companyOid Company identifier, or undefined to use the session company.
-   * @returns Observable with API response containing the offer, or null when absent.
+   * @returns Observable with API response containing the offers.
    */
-  getOfferByProduct(productOid: string, companyOid?: string): Observable<ApiResponse<Deal | null>> {
+  getOffersByProduct(productOid: string, companyOid?: string): Observable<ApiResponse<Deal[]>> {
     return this.http
-      .get<ApiResponse<unknown>>(`${this.apiUrl}/offerByProduct`, {
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/offersByProduct`, {
         params: {
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
           productOid
         }
       })
-      .pipe(map((response) => this.withMappedOffer(response)));
+      .pipe(map((response) => this.withMappedData(response, mapDeals(response.data))));
   }
 
   /**
@@ -101,20 +102,6 @@ export class DealsService {
 
   private companyOptions(companyOid?: string): { params: { [key: string]: string | undefined } } {
     return { params: { [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid } };
-  }
-
-  /**
-   * Maps an offer lookup response, treating an empty payload as "no offer".
-   *
-   * @param response Raw API response.
-   * @returns API response with the mapped deal or null.
-   */
-  private withMappedOffer(response: ApiResponse<unknown>): ApiResponse<Deal | null> {
-    const raw = response.data;
-    if (raw == null || (typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw as object).length === 0)) {
-      return { ...response, data: null };
-    }
-    return this.withMappedData(response, createDeal(raw));
   }
 
   private withMappedData<T>(

@@ -5,6 +5,7 @@ import { UsersService } from '@core/application/users/users.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { User } from '@core/domain/models/user.model';
+import { AuthService } from '@core/auth/auth.service';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 describe('ProfileComponent', () => {
@@ -60,6 +61,13 @@ describe('ProfileComponent', () => {
         { provide: UsersService, useValue: { getCurrentUser: getCurrentUserSpy, changePassword: changePasswordSpy } },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
         { provide: I18nService, useValue: { translate: translateSpy } },
+        {
+          provide: AuthService,
+          useValue: {
+            isFirstLogin: () => false,
+            completeFirstLogin: () => undefined
+          }
+        },
         provideAnimationsAsync()
       ]
     });
