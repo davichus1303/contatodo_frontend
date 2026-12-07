@@ -34,6 +34,62 @@ export interface Sale {
 }
 
 /**
+ * Aggregated metrics of the sales history summary.
+ *
+ * <p>Every value is computed by the backend for the same company and date
+ * range used to load the history.</p>
+ */
+export interface SaleHistorySummary {
+  readonly totalSales: number;
+  readonly totalRevenue: number;
+  readonly totalCost: number;
+  readonly grossProfit: number;
+  readonly totalExpenses: number;
+  readonly netProfit: number;
+}
+
+/**
+ * Builds a validated {@link SaleHistorySummary} from raw transport data.
+ *
+ * @param raw Raw payload, typically the API response body.
+ * @returns Successful result with the summary, or every violation found.
+ */
+export function createSaleHistorySummary(raw: unknown): Result<SaleHistorySummary, readonly DomainError[]> {
+  if (!isRecord(raw)) {
+    return err([domainError('saleHistorySummary', 'Sale history summary payload must be an object.')]);
+  }
+
+  const fields = [
+    'totalSales',
+    'totalRevenue',
+    'totalCost',
+    'grossProfit',
+    'totalExpenses',
+    'netProfit'
+  ] as const;
+
+  const errors: DomainError[] = [];
+  for (const field of fields) {
+    if (!isFiniteNumber(raw[field])) {
+      errors.push(domainError(field, `Sale history summary ${field} must be a finite number.`));
+    }
+  }
+
+  if (errors.length > 0) {
+    return err(errors);
+  }
+
+  return ok({
+    totalSales: raw['totalSales'] as number,
+    totalRevenue: raw['totalRevenue'] as number,
+    totalCost: raw['totalCost'] as number,
+    grossProfit: raw['grossProfit'] as number,
+    totalExpenses: raw['totalExpenses'] as number,
+    netProfit: raw['netProfit'] as number
+  });
+}
+
+/**
  * Builds a validated {@link Sale} from raw transport data.
  *
  * Load-bearing invariants are enforced: the payload must be an object, the
