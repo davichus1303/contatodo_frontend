@@ -6,6 +6,7 @@ import { ProductFormComponent } from './product-form.component';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { Product } from '@core/domain/models/product.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 
@@ -41,6 +42,11 @@ describe('ProductFormComponent', () => {
     isActive: true
   };
 
+  const branches: Branch[] = [
+    { id: 'b1', name: 'Bodega', isDelete: false, isActive: true },
+    { id: 'b2', name: 'Tienda', isDelete: false, isActive: true }
+  ];
+
   const catalogMock = {
     getActiveUnits: jasmine.createSpy('getActiveUnits').and.returnValue(of(units))
   };
@@ -72,12 +78,17 @@ describe('ProductFormComponent', () => {
    * @param currentProduct Product loaded in the dialog, if any.
    * @param isEdit Whether the form edits an existing product.
    */
-  function createForm(currentProduct: Product | null, isEdit: boolean): void {
+  function createForm(
+    currentProduct: Product | null,
+    isEdit: boolean,
+    availableBranches: Branch[] = []
+  ): void {
     fixture = TestBed.createComponent(ProductFormComponent);
     component = fixture.componentInstance;
     component.product = currentProduct;
     component.isEdit = isEdit;
     component.companyOid = 'company-1';
+    component.availableBranches = availableBranches;
     fixture.detectChanges();
   }
 
@@ -206,5 +217,85 @@ describe('ProductFormComponent', () => {
 
     expect(component.form()?.value.packSize).toBe(12);
     expect(component.hasPackUnitSelected()).toBeTrue();
+  });
+
+  it('should initialize the branch assignments from the edited product', () => {
+    createForm(
+      {
+        ...product,
+        stock: 500,
+        branches: [
+          { branchOid: 'b1', branchName: 'Bodega', quantity: 450 },
+          { branchOid: 'b2', branchName: 'Tienda', quantity: 50 }
+        ]
+      },
+      true,
+      branches
+    );
+
+    expect(component.branchAssignments().map((branch) => branch.branchName)).toEqual([
+      'Bodega',
+      'Tienda'
+    ]);
+    expect(component.form()?.value.stock).toBe(500);
+  });
+
+  it('should assign a branch quantity and derive the total stock', () => {
+    createForm(null, false, branches);
+
+    component.onBranchSelected('b1');
+    component.onBranchQuantityInput({ target: { value: '450' } } as unknown as Event);
+    component.addBranchAssignment();
+    component.onBranchSelected('b2');
+    component.onBranchQuantityInput({ target: { value: '50' } } as unknown as Event);
+    component.addBranchAssignment();
+
+    expect(component.branchAssignments().map((branch) => branch.quantity)).toEqual([450, 50]);
+    expect(component.form()?.value.stock).toBe(500);
+    expect(component.selectableBranches().length).toBe(0);
+  });
+
+  it('should emit the branch assignments on submit', () => {
+    createForm(null, false, branches);
+    const form = component.form();
+    form?.patchValue({
+      name: 'Empanada',
+      description: 'Baked pastry',
+      unitOfMeasures: ['uom-lt'],
+      realCost: 2,
+      unitRealCost: 2,
+      unitPublicCost: 6
+    });
+    component.onBranchSelected('b1');
+    component.onBranchQuantityInput({ target: { value: '450' } } as unknown as Event);
+    component.addBranchAssignment();
+
+    let emitted: ProductFormPayload | undefined;
+    component.formSubmit.subscribe((payload) => (emitted = payload));
+    component.submit();
+
+    expect(emitted?.branches).toEqual([{ branchOid: 'b1', quantity: 450 }]);
+    expect(emitted?.stock).toBe(450);
+  });
+
+  it('should clear the branch assignments and stock when the last branch is removed', () => {
+    createForm(
+      {
+        ...product,
+        stock: 450,
+        branches: [{ branchOid: 'b1', branchName: 'Bodega', quantity: 450 }]
+      },
+      true,
+      branches
+    );
+
+    component.removeBranchAssignment('b1');
+
+    let emitted: ProductFormPayload | undefined;
+    component.formSubmit.subscribe((payload) => (emitted = payload));
+    component.submit();
+
+    expect(component.form()?.value.stock).toBe(0);
+    expect(emitted?.branches).toEqual([]);
   });
 });

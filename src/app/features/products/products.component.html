@@ -94,6 +94,18 @@
                 }
               </div>
             }
+            @if (getProductBranches(product); as productBranches) {
+              @if (productBranches.length > 0) {
+                <div class="product-branches" [attr.aria-label]="i18nService.translate('PRODUCTS.CARDS.BRANCHES')">
+                  <span class="branches-label">{{ i18nService.translate('PRODUCTS.CARDS.BRANCHES') }}</span>
+                  @for (branch of productBranches; track branch.branchOid) {
+                    <span class="branch-chip">
+                      {{ branch.branchName || branch.branchOid }}: {{ branch.quantity }}
+                    </span>
+                  }
+                </div>
+              }
+            }
           </mat-card-content>
           <mat-card-actions align="end">
             <button

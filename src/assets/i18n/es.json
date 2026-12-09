@@ -190,7 +190,8 @@
       "CODE": "Código",
       "REAL_COST": "Costo real",
       "UNIT_PUBLIC_COST": "Precio público",
-      "UNITS": "Unidades de medida"
+      "UNITS": "Unidades de medida",
+      "BRANCHES": "Sucursales con existencia"
     },
     "MODAL": {
       "CREATE_TITLE": "Crear nuevo producto",
@@ -207,6 +208,14 @@
       "PACK_SIZE": "Unidades base por paquete",
       "PACK_SIZE_HINT": "Cantidad de unidades base que contiene un paquete",
       "PACK_SIZE_INVALID": "El tamaño del paquete debe ser un entero mayor que cero",
+      "BRANCHES": "Sucursales",
+      "SELECT_BRANCH": "Selecciona una sucursal",
+      "BRANCH_QUANTITY": "Cantidad",
+      "ADD_BRANCH": "Agregar",
+      "REMOVE_BRANCH": "Quitar sucursal",
+      "BRANCH_TABLE_NAME": "Sucursal",
+      "BRANCH_TABLE_QUANTITY": "Cantidad",
+      "STOCK_BRANCH_HINT": "El stock se calcula como la suma de las cantidades por sucursal",
       "ACTIVE": "Activo",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
@@ -223,6 +232,7 @@
       "UPDATED": "Producto actualizado correctamente",
       "ERROR_LOADING_PRODUCTS": "Error cargando productos",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "ERROR_CREATING_PRODUCT": "Error creando producto",
       "ERROR_UPDATING_PRODUCT": "Error actualizando producto"
     }

@@ -14,6 +14,7 @@ import { CompanySelectionService } from '@core/application/companies/company-sel
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
 import { Product } from '@core/domain/models/product.model';
 import { Company } from '@core/domain/models/company.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { PRODUCTS_URL } from '@core/config/api-routes.constants';
 
@@ -38,13 +39,17 @@ describe('ProductsComponent', () => {
       description: 'Fish dish',
       unitOfMeasures: ['uom-lt'],
       packSize: 12,
-      stock: 10,
+      stock: 500,
       code: 'P001',
       realCost: 8,
       unitRealCost: 8,
       unitPublicCost: 15,
       urlPhoto: '',
-      isActive: true, },
+      isActive: true,
+      branches: [
+        { branchOid: 'b1', branchName: 'Bodega', quantity: 450 },
+        { branchOid: 'b2', branchName: 'Tienda', quantity: 50 }
+      ] },
     {
       id: '2',
       name: 'Arroz con pollo',
@@ -56,12 +61,18 @@ describe('ProductsComponent', () => {
       unitRealCost: 6,
       unitPublicCost: 12,
       urlPhoto: '',
-      isActive: true, }
+      isActive: true,
+      branches: [{ branchOid: 'b1', branchName: 'Bodega', quantity: 0 }] }
   ];
 
   const sampleCompanies: Company[] = [
     { id: 'company-1', name: 'Acme', isActive: true, isDeleted: false },
     { id: 'company-2', name: 'Globex', isActive: true, isDeleted: false }
+  ];
+
+  const sampleBranches: Branch[] = [
+    { id: 'b1', name: 'Bodega', isDelete: false, isActive: true },
+    { id: 'b2', name: 'Tienda', isDelete: false, isActive: true }
   ];
 
   const permissionMock = {
@@ -114,6 +125,15 @@ describe('ProductsComponent', () => {
     fixture.detectChanges();
   }
 
+  function flushBranches(data: Branch[]): void {
+    const request = httpTesting.expectOne(
+      (req) => req.method === 'GET' && req.url.endsWith('/branch')
+    );
+    expect(request.request.params.get('companyOid')).toBe(component.companyOid());
+    request.flush({ status: 200, message: 'OK', data } satisfies ApiResponse<Branch[]>);
+    fixture.detectChanges();
+  }
+
   it('should create', () => {
     createComponent();
 
@@ -160,6 +180,15 @@ describe('ProductsComponent', () => {
       flushProducts(sampleProducts);
 
       expect(fixture.nativeElement.textContent).toContain('PRODUCTS.CARDS.PACK_SIZE');
+    });
+
+    it('should render only the branches where the product has stock', () => {
+      createComponent();
+      flushProducts(sampleProducts);
+
+      expect(fixture.nativeElement.textContent).toContain('Bodega: 450');
+      expect(fixture.nativeElement.textContent).toContain('Tienda: 50');
+      expect(fixture.nativeElement.textContent).not.toContain('Bodega: 0');
     });
 
     it('should sort products by price ascending and toggle to descending', () => {
@@ -276,6 +305,7 @@ describe('ProductsComponent', () => {
       } as never);
 
       component.openCreateDialog();
+      flushBranches(sampleBranches);
       formSubmit.emit({
         name: 'Empanada',
         description: 'Baked pastry',
@@ -306,6 +336,7 @@ describe('ProductsComponent', () => {
       } as never);
 
       component.openEditDialog(sampleProducts[0]);
+      flushBranches(sampleBranches);
       formSubmit.emit({
         name: 'Ceviche',
         description: 'Fish dish',

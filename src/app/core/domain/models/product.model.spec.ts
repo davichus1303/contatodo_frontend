@@ -135,6 +135,57 @@ describe('createProduct', () => {
     }
   });
 
+  it('should map the branch stock assignments when present', () => {
+    const result = createProduct({
+      ...validProduct,
+      branches: [
+        { branchOid: ' b1 ', branchName: ' Bodega ', quantity: 450 },
+        { branchOid: 'b2', branchName: 'Tienda', quantity: 50 }
+      ]
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.branches).toEqual([
+        { branchOid: 'b1', branchName: 'Bodega', quantity: 450 },
+        { branchOid: 'b2', branchName: 'Tienda', quantity: 50 }
+      ]);
+    }
+  });
+
+  it('should leave the branch assignments undefined when absent', () => {
+    const result = createProduct(validProduct);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.branches).toBeUndefined();
+    }
+  });
+
+  it('should reject branch assignments with an invalid quantity', () => {
+    const result = createProduct({
+      ...validProduct,
+      branches: [{ branchOid: 'b1', branchName: 'Bodega', quantity: -1 }]
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('branches');
+    }
+  });
+
+  it('should reject branch assignments without a branch identifier', () => {
+    const result = createProduct({
+      ...validProduct,
+      branches: [{ branchName: 'Bodega', quantity: 10 }]
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('branches');
+    }
+  });
+
   it('should reject malformed unit details', () => {
     const result = createProduct({
       ...validProduct,
