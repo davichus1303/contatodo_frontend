@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { routes } from './app.routes';
 import { NewSaleComponent } from './features/sales/new-sale/new-sale.component';
 import { SalesHistoryComponent } from './features/sales/sales-history/sales-history.component';
+import { BranchCatalogComponent } from './features/branch-catalog/branch-catalog.component';
 
 /**
  * Guards the module split between the new sale page and the sales history.
@@ -28,6 +29,13 @@ describe('app routes', () => {
 
     expect(route?.component).toBe(SalesHistoryComponent);
     expect(route?.data?.['permission']).toEqual({ moduleLink: '/sales-history' });
+  });
+
+  it('should render the branch catalog at /branch under its own module', () => {
+    const route = findRoute('branch');
+
+    expect(route?.component).toBe(BranchCatalogComponent);
+    expect(route?.data?.['permission']).toEqual({ moduleLink: '/branch' });
   });
 
   it('should redirect the legacy /sales/new link to the new sale page', () => {

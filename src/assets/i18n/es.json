@@ -651,6 +651,72 @@
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la unidad de medida seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la unidad de medida seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
   },
+  "BRANCH_CATALOG": {
+    "TITLE": "Sucursales",
+    "SUBTITLE": "Administración de sucursales",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "NEW_BUTTON": "Nueva sucursal",
+    "SEARCH": {
+      "LABEL": "Buscar",
+      "PLACEHOLDER": "Buscar por nombre, ubicación o teléfono"
+    },
+    "EMPTY_STATE": "No hay sucursales registradas",
+    "NOT_AVAILABLE": "No registrado",
+    "STATUS": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "TOGGLE_STATUS": "Cambiar estado",
+      "ACTIVATE": "Activar",
+      "DEACTIVATE": "Desactivar",
+      "CANCEL": "Cancelar"
+    },
+    "DIALOG": {
+      "CREATE_TITLE": "Nueva sucursal",
+      "EDIT_TITLE": "Editar sucursal",
+      "NAME": "Nombre",
+      "NAME_PLACEHOLDER": "Ej. Sucursal Norte",
+      "NAME_REQUIRED": "El nombre es requerido",
+      "UBICATION": "Ubicación",
+      "UBICATION_PLACEHOLDER": "Ej. Av. Principal 123",
+      "PHONE": "Teléfono",
+      "PHONE_PLACEHOLDER": "Ej. 987654321",
+      "CANCEL": "Cancelar",
+      "CREATE": "Crear",
+      "SAVE": "Guardar"
+    },
+    "DELETE_DIALOG": {
+      "TITLE": "Eliminar sucursal",
+      "MESSAGE": "¿Está seguro que desea eliminar esta sucursal?",
+      "CANCEL": "Cancelar",
+      "DELETE": "Eliminar"
+    },
+    "CONFIRMATION": {
+      "TITLE": "Confirmar cambios",
+      "MESSAGE": "¿Está seguro que desea guardar los cambios?",
+      "CANCEL": "Cancelar",
+      "CONFIRM": "Confirmar"
+    },
+    "MESSAGES": {
+      "CREATED": "Sucursal creada correctamente",
+      "UPDATED": "Sucursal actualizada correctamente",
+      "DELETED": "Sucursal eliminada correctamente",
+      "STATUS_UPDATED": "Estado actualizado correctamente",
+      "ERROR_LOADING": "Error al cargar sucursales",
+      "ERROR_LOADING_COMPANIES": "Error al cargar compañías",
+      "ERROR_CREATING": "Error al crear la sucursal",
+      "ERROR_UPDATING": "Error al actualizar la sucursal",
+      "ERROR_DELETING": "Error al eliminar la sucursal",
+      "ERROR_UPDATING_STATUS": "Error al actualizar el estado"
+    },
+    "CONFIRM_ACTIVATE_TITLE": "Activar sucursal",
+    "CONFIRM_DEACTIVATE_TITLE": "Desactivar sucursal",
+    "CONFIRM_ACTIVATE_MESSAGE": "Se activará la sucursal seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la sucursal seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
   "DEALS_CATALOG": {
     "TITLE": "Ofertas",
     "SUBTITLE": "Administración de ofertas",
