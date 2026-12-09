@@ -23,6 +23,7 @@ import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { Observable, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { DealsService } from '@core/application/deals/deals.service';
@@ -34,6 +35,7 @@ import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { ProductsService } from '@core/application/products/products.service';
 import { SalesService } from '@core/application/sales/sales.service';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
+import { Branch } from '@core/domain/models/branch.model';
 import { Company } from '@core/domain/models/company.model';
 import { Deal } from '@core/domain/models/deal.model';
 import { Product } from '@core/domain/models/product.model';
@@ -96,6 +98,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   private readonly salesService = inject(SalesService);
   private readonly dealsService = inject(DealsService);
   private readonly companiesService = inject(CompaniesService);
+  private readonly branchesService = inject(BranchesService);
   private readonly companySelection = inject(CompanySelectionService);
   private readonly unitOfMeasureCatalog = inject(UnitOfMeasureCatalogService);
   private readonly permissionService = inject(PermissionService);
@@ -112,6 +115,8 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   readonly lines = signal<SaleLineDraft[]>([]);
   readonly units = signal<readonly UnitOfMeasure[]>([]);
   readonly companies = signal<Company[]>([]);
+  readonly branches = signal<Branch[]>([]);
+  readonly branchOid = signal<string | null>(null);
   readonly companyOid = signal<string | null>(this.companySelection.companyOid());
   readonly searchResults = signal<Product[]>([]);
   readonly isSearching = signal<boolean>(false);
@@ -147,6 +152,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
 
     if (!this.canSelectCompany || this.companyOid()) {
       this.loadUnits();
+      this.loadBranches();
     }
 
     this.subscribeToSearch();
@@ -192,6 +198,37 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   }
 
   /**
+   * Loads every non-deleted branch of the resolved company.
+   *
+   * <p>For a session already tied to a company the backend resolves it from
+   * the token, so no company identifier is sent. A root session only reaches
+   * this point once a company has been picked.</p>
+   */
+  private loadBranches(): void {
+    this.branchesService
+      .getBranches(this.companyOid() ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.branches.set(response.data ?? []);
+        },
+        error: () => {
+          this.branches.set([]);
+          this.notifications.error(this.i18nService.translate('sales.errorLoadingBranches'));
+        }
+      });
+  }
+
+  /**
+   * Handles a branch selection for the sale being assembled.
+   *
+   * @param branchOid Selected branch identifier, or null to clear it.
+   */
+  onBranchSelected(branchOid: string | null): void {
+    this.branchOid.set(branchOid);
+  }
+
+  /**
    * Handles a company selection and restarts the in-progress sale.
    *
    * @param companyOid Selected company identifier, or an empty value to clear.
@@ -199,9 +236,12 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   onCompanySelected(companyOid: string | null): void {
     this.companyOid.set(companyOid);
     this.companySelection.select(companyOid);
+    this.branchOid.set(null);
+    this.branches.set([]);
     this.resetSale();
     if (companyOid) {
       this.loadUnits();
+      this.loadBranches();
       // The search box only renders once a company is picked, so it can only
       // receive focus after the next change detection pass.
       setTimeout(() => this.searchInput()?.nativeElement.focus());
@@ -537,7 +577,8 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
         unitOfMeasureOid: line.unitOfMeasureOid,
         partialPrice: line.partialPrice
       })),
-      companyOid: this.companyOid() ?? undefined
+      companyOid: this.companyOid() ?? undefined,
+      branchOid: this.branchOid() ?? undefined
     };
 
     this.isSaving.set(true);
