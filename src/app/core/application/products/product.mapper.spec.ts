@@ -13,6 +13,7 @@ describe('mapProducts', () => {
     unitRealCost: 8,
     unitPublicCost: 15,
     isActive: true,
+    branches: [{ branchOid: 'b1', branchName: 'Bodega', quantity: 10 }],
     createdDate: '2026-01-01',
     updatedDate: '2026-01-01'
   };
@@ -26,6 +27,9 @@ describe('mapProducts', () => {
       expect(result.value[0].name).toBe('Ceviche');
       expect(result.value[0].unitOfMeasures).toEqual(['uom-lt']);
       expect(result.value[0].packSize).toBe(12);
+      expect(result.value[0].branches).toEqual([
+        { branchOid: 'b1', branchName: 'Bodega', quantity: 10 }
+      ]);
       expect(result.value[1].urlPhoto).toBeUndefined();
     }
   });

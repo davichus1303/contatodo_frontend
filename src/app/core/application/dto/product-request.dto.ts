@@ -1,3 +1,14 @@
+/**
+ * Quantity of a product assigned to a branch on create or update requests.
+ */
+export interface ProductBranchRequest {
+  branchOid: string;
+  quantity: number;
+}
+
+/**
+ * View model emitted by the product form.
+ */
 export interface ProductFormPayload {
   name: string;
   description: string;
@@ -11,6 +22,7 @@ export interface ProductFormPayload {
   urlPhoto?: string;
   isActive?: boolean;
   userOid?: string;
+  branches?: ProductBranchRequest[];
 }
 
 export interface ProductCreatePayload extends ProductFormPayload {

@@ -33,6 +33,18 @@ export interface ProductUnitOfMeasureDetail {
 }
 
 /**
+ * Quantity of a product assigned to a branch.
+ *
+ * <p>The branch name is resolved by the backend from the branch catalog, so it
+ * is authoritative and never sent back on writes.</p>
+ */
+export interface ProductBranch {
+  readonly branchOid: string;
+  readonly branchName: string;
+  readonly quantity: number;
+}
+
+/**
  * Product entity of the catalog domain.
  */
 export interface Product {
@@ -49,6 +61,7 @@ export interface Product {
   readonly unitPublicCost: number;
   readonly urlPhoto?: string;
   readonly isActive: boolean;
+  readonly branches?: readonly ProductBranch[];
 }
 
 /**
@@ -112,6 +125,7 @@ export function createProduct(raw: unknown): Result<Product, readonly DomainErro
 
   const unitOfMeasures = normalizeUnitOfMeasures(raw['unitOfMeasures'], errors);
   const unitOfMeasureDetails = normalizeUnitOfMeasureDetails(raw['unitOfMeasureDetails'], errors);
+  const branches = normalizeBranches(raw['branches'], errors);
 
   if (errors.length > 0) {
     return err(errors);
@@ -130,7 +144,8 @@ export function createProduct(raw: unknown): Result<Product, readonly DomainErro
     unitRealCost: (raw['unitRealCost'] === null || raw['unitRealCost'] === undefined ? 0 : raw['unitRealCost']) as number,
     unitPublicCost: (raw['unitPublicCost'] === null || raw['unitPublicCost'] === undefined ? 0 : raw['unitPublicCost']) as number,
     urlPhoto: optionalString(raw['urlPhoto']),
-    isActive: raw['isActive'] === true
+    isActive: raw['isActive'] === true,
+    branches
   });
 }
 
@@ -232,4 +247,65 @@ function normalizeUnitOfMeasureDetails(
   }
 
   return details;
+}
+
+/**
+ * Normalizes the branch stock assignments of a product.
+ *
+ * <p>Each assignment carries the branch identifier, the name resolved by the
+ * backend and a non-negative integer quantity. The field is optional for
+ * backward compatibility with products created before branch assignments
+ * existed.</p>
+ *
+ * @param raw Raw `branches` value.
+ * @param errors Collection where validation violations are recorded.
+ * @returns Resolved assignments, or undefined when the field is absent.
+ */
+function normalizeBranches(
+  raw: unknown,
+  errors: DomainError[]
+): readonly ProductBranch[] | undefined {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+
+  if (!Array.isArray(raw)) {
+    errors.push(domainError('branches', 'Product branches must be an array when present.'));
+    return undefined;
+  }
+
+  const branches: ProductBranch[] = [];
+
+  for (const value of raw) {
+    if (!isRecord(value) || !isNonEmptyString(value['branchOid'])) {
+      errors.push(
+        domainError('branches', 'Product branches must contain oid and quantity values.')
+      );
+      continue;
+    }
+
+    const quantity = value['quantity'];
+    if (!isFiniteNumber(quantity) || !Number.isInteger(quantity) || quantity < 0) {
+      errors.push(
+        domainError('branches', 'Product branch quantity must be a non-negative integer.')
+      );
+      continue;
+    }
+
+    const branchName = value['branchName'];
+    if (branchName !== undefined && branchName !== null && typeof branchName !== 'string') {
+      errors.push(
+        domainError('branches', 'Product branch name must be a string when present.')
+      );
+      continue;
+    }
+
+    branches.push({
+      branchOid: (value['branchOid'] as string).trim(),
+      branchName: optionalString(branchName) ?? '',
+      quantity
+    });
+  }
+
+  return branches;
 }

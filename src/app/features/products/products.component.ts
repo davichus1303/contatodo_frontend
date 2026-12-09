@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, DestroyRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,9 +17,11 @@ import { ProductsService } from '@core/application/products/products.service';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
-import { Product } from '@core/domain/models/product.model';
+import { Product, ProductBranch } from '@core/domain/models/product.model';
 import { Company } from '@core/domain/models/company.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormComponent } from './product-form/product-form.component';
 import { PermissionDirective } from '@shared/directives/permission.directive';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
@@ -51,7 +54,9 @@ export class ProductsComponent {
   private readonly productsService = inject(ProductsService);
   private readonly unitOfMeasureCatalog = inject(UnitOfMeasureCatalogService);
   private readonly companiesService = inject(CompaniesService);
+  private readonly branchesService = inject(BranchesService);
   private readonly companySelection = inject(CompanySelectionService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly permissionService = inject(PermissionService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
@@ -212,28 +217,74 @@ export class ProductsComponent {
       .filter((name): name is string => name !== undefined);
   }
 
-  openCreateDialog(): void {
-    const dialogRef = this.dialog.open(ProductFormComponent, {
-      width: 'min(90vw, 720px)',
-      data: { isEdit: false, companyOid: this.companyOid() ?? undefined }
-    });
+  /**
+   * Returns the branches where the product has stock.
+   *
+   * @param product Product whose branch assignments must be displayed.
+   * @returns Branches with a quantity greater than zero.
+   */
+  getProductBranches(product: Product): readonly ProductBranch[] {
+    return (product.branches ?? []).filter((branch) => branch.quantity > 0);
+  }
 
-    dialogRef.componentInstance.formSubmit.subscribe((payload: ProductFormPayload) => {
-      this.createProduct(payload);
+  openCreateDialog(): void {
+    this.loadBranchesForForm((branches) => {
+      const dialogRef = this.dialog.open(ProductFormComponent, {
+        width: 'min(90vw, 720px)',
+        data: { isEdit: false, companyOid: this.companyOid() ?? undefined, branches }
+      });
+
+      dialogRef.componentInstance.formSubmit
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((payload: ProductFormPayload) => {
+          this.createProduct(payload);
+        });
     });
   }
 
   openEditDialog(product: Product): void {
-    const dialogRef = this.dialog.open(ProductFormComponent, {
-      width: 'min(90vw, 720px)',
-      data: { isEdit: true, product, companyOid: this.companyOid() ?? undefined }
-    });
+    this.loadBranchesForForm((branches) => {
+      const dialogRef = this.dialog.open(ProductFormComponent, {
+        width: 'min(90vw, 720px)',
+        data: { isEdit: true, product, companyOid: this.companyOid() ?? undefined, branches }
+      });
 
-    dialogRef.componentInstance.formSubmit.subscribe((payload: ProductFormPayload) => {
-      this.confirmUpdate(product, payload);
+      dialogRef.componentInstance.formSubmit
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((payload: ProductFormPayload) => {
+          this.confirmUpdate(product, payload);
+        });
     });
   }
 
+  /**
+   * Loads every non-deleted branch of the resolved company before opening the
+   * product form.
+   *
+   * @param open Callback that receives the loaded branches and opens the dialog.
+   */
+  private loadBranchesForForm(open: (branches: readonly Branch[]) => void): void {
+    const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
+
+    this.branchesService
+      .getBranches(companyOid)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: ApiResponse<Branch[]>) => open(response.data ?? []),
+        error: () => {
+          this.notifications.error(
+            this.i18nService.translate('PRODUCTS.MESSAGES.ERROR_LOADING_BRANCHES')
+          );
+          open([]);
+        }
+      });
+  }
+
+  /**
+   * Creates a product with the given payload.
+   *
+   * @param payload The product form payload.
+   */
   private createProduct(payload: ProductFormPayload): void {
     if (this.isSaving()) {
       return;
@@ -256,6 +307,12 @@ export class ProductsComponent {
     });
   }
 
+  /**
+   * Confirms the update of a product with the given payload.
+   *
+   * @param product The product to update.
+   * @param payload The product form payload.
+   */
   private confirmUpdate(product: Product, payload: ProductFormPayload): void {
     const confirmation = openConfirmationDialog(
       this.dialog,
@@ -275,6 +332,12 @@ export class ProductsComponent {
     });
   }
 
+  /**
+   * Updates a product with the given ID and payload.
+   *
+   * @param id The ID of the product to update.
+   * @param payload The product form payload.
+   */
   private updateProduct(id: string, payload: ProductFormPayload): void {
     if (this.isSaving()) {
       return;
@@ -295,6 +358,11 @@ export class ProductsComponent {
     });
   }
 
+  /**
+   * Sets the sort by and direction.
+   *
+   * @param sortBy The sort by.
+   */
   setSort(sortBy: 'name' | 'price' | 'stock'): void {
     if (this.sortBy() === sortBy) {
       this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
@@ -305,6 +373,9 @@ export class ProductsComponent {
     this.sortDirection.set('asc');
   }
 
+  /**
+   * Navigates to the sales page.
+   */
   goToSales(): void {
     this.router.navigate(['/sales']);
   }

@@ -3,44 +3,135 @@
 
   <mat-dialog-content>
     <div class="form-grid">
+      @if (branchCatalog().length > 0) {
+        <section class="branch-section full-width">
+          <h3 class="section-title">{{ i18nService.translate('PRODUCTS.FORM.BRANCHES') }}</h3>
+
+          <div class="branch-assignment">
+            <mat-form-field appearance="outline" class="branch-select">
+              <mat-label>{{ i18nService.translate('PRODUCTS.FORM.SELECT_BRANCH') }}</mat-label>
+              <mat-select
+                [value]="selectedBranchOid()"
+                (selectionChange)="onBranchSelected($event.value)"
+              >
+                @for (branch of selectableBranches(); track branch.id) {
+                  <mat-option [value]="branch.id" [disabled]="!branch.isActive">
+                    {{ branch.name }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            @if (selectedBranchOid()) {
+              <mat-form-field appearance="outline" class="branch-quantity">
+                <mat-label>{{ i18nService.translate('PRODUCTS.FORM.BRANCH_QUANTITY') }}</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  [value]="branchQuantity() ?? ''"
+                  (input)="onBranchQuantityInput($event)"
+                />
+              </mat-form-field>
+
+              <button
+                mat-raised-button
+                color="primary"
+                type="button"
+                class="add-branch-button"
+                [disabled]="!canAddBranch()"
+                (click)="addBranchAssignment()"
+              >
+                <mat-icon>add</mat-icon>
+                <span>{{ i18nService.translate('PRODUCTS.FORM.ADD_BRANCH') }}</span>
+              </button>
+            }
+          </div>
+
+          @if (hasBranchAssignments()) {
+            <div class="branch-table-wrapper">
+              <table class="branches-table">
+                <thead>
+                  <tr>
+                    <th>{{ i18nService.translate('PRODUCTS.FORM.BRANCH_TABLE_NAME') }}</th>
+                    <th>{{ i18nService.translate('PRODUCTS.FORM.BRANCH_TABLE_QUANTITY') }}</th>
+                    <th class="branch-actions-header"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (assignment of branchAssignments(); track assignment.branchOid) {
+                    <tr>
+                      <td>{{ assignment.branchName }}</td>
+                      <td>
+                        <input
+                          class="assignment-quantity"
+                          type="number"
+                          min="0"
+                          step="1"
+                          [value]="assignment.quantity"
+                          (input)="onAssignmentQuantityChanged(assignment.branchOid, $event)"
+                        />
+                      </td>
+                      <td class="branch-actions">
+                        <button
+                          mat-icon-button
+                          color="warn"
+                          type="button"
+                          [title]="i18nService.translate('PRODUCTS.FORM.REMOVE_BRANCH')"
+                          (click)="removeBranchAssignment(assignment.branchOid)"
+                        >
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
       <mat-form-field appearance="outline">
         <mat-label>{{ i18nService.translate('PRODUCTS.FORM.NAME') }}</mat-label>
         <input matInput formControlName="name" />
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.STOCK') }}</mat-label>
-        <input matInput type="number" formControlName="stock" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.REAL_COST') }}</mat-label>
-        <input matInput type="number" formControlName="realCost" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.UNIT_REAL_COST') }}</mat-label>
-        <input matInput type="number" formControlName="unitRealCost" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.UNIT_PUBLIC_COST') }}</mat-label>
-        <input matInput type="number" formControlName="unitPublicCost" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.DESCRIPTION') }}</mat-label>
-        <textarea matInput formControlName="description"></textarea>
-      </mat-form-field>
-
       <app-unit-of-measure-select
-        class="full-width"
         formControlName="unitOfMeasures"
         [units]="units()"
         [multiple]="true"
         [required]="!isEdit"
         [label]="i18nService.translate('PRODUCTS.FORM.UNITS')"
       ></app-unit-of-measure-select>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.STOCK') }}</mat-label>
+        <input matInput type="number" formControlName="stock" [readonly]="isStockManagedByBranches()" />
+        @if (isStockManagedByBranches()) {
+          <mat-hint class="warning-hint">{{ i18nService.translate('PRODUCTS.FORM.STOCK_BRANCH_HINT') }}</mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="margin-top">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.REAL_COST') }}</mat-label>
+        <input matInput (input)="setUnitRealCost()" type="number" formControlName="realCost" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="margin-top">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.UNIT_REAL_COST') }}</mat-label>
+        <input matInput (input)="setUnitRealCost()" type="number" formControlName="unitRealCost" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="margin-top">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.UNIT_PUBLIC_COST') }}</mat-label>
+        <input matInput type="number" formControlName="unitPublicCost" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width margin-top">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.DESCRIPTION') }}</mat-label>
+        <textarea matInput formControlName="description"></textarea>
+      </mat-form-field>
 
       @if (hasPackUnitSelected()) {
         <mat-form-field appearance="outline" class="full-width">
@@ -59,7 +150,7 @@
     <button mat-button type="button" (click)="cancel()">
       {{ i18nService.translate('PRODUCTS.FORM.CANCEL') }}
     </button>
-    <button mat-raised-button color="primary" type="submit" [disabled]="isSubmitDisabled">
+    <button mat-raised-button color="primary" type="submit" [disabled]="isSubmitDisabled && isBranchRequired()">
       {{ submitLabel }}
     </button>
   </mat-dialog-actions>
