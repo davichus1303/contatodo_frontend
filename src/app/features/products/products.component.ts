@@ -1,13 +1,15 @@
-import { Component, ChangeDetectionStrategy, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { NotificationService } from '@core/application/notifications/notification.service';
@@ -25,9 +27,11 @@ import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormComponent } from './product-form/product-form.component';
 import { PermissionDirective } from '@shared/directives/permission.directive';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
+import { ProductPage, ProductPageQuery } from '@core/application/dto/product-page.dto';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { I18nService } from '@core/i18n/i18n.service';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 @Component({
   selector: 'app-products',
@@ -43,8 +47,35 @@ import { openConfirmationDialog } from '@shared/utils/dialog.utils';
     MatIconModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatPaginatorModule,
     ProductFormComponent,
     PermissionDirective
+  ],
+  providers: [
+    {
+      provide: MatPaginatorIntl,
+      useFactory: (i18n: I18nService) => {
+        const intl = new MatPaginatorIntl();
+        intl.itemsPerPageLabel = i18n.translate('GENERAL.ITEMS_PER_PAGE');
+        intl.firstPageLabel = i18n.translate('GENERAL.FIRST_PAGE');
+        intl.previousPageLabel = i18n.translate('GENERAL.PREVIOUS_PAGE');
+        intl.nextPageLabel = i18n.translate('GENERAL.NEXT_PAGE');
+        intl.lastPageLabel = i18n.translate('GENERAL.LAST_PAGE');
+        intl.getRangeLabel = (page: number, pageSize: number, length: number) => {
+          if (length === 0 || pageSize === 0) {
+            return i18n.translate('GENERAL.PAGE_RANGE_EMPTY');
+          }
+          const start = page * pageSize;
+          const end = Math.min(start + pageSize, length);
+          return i18n.translate('GENERAL.PAGE_RANGE')
+            .replace('{{start}}', String(start + 1))
+            .replace('{{end}}', String(end))
+            .replace('{{total}}', String(length));
+        };
+        return intl;
+      },
+      deps: [I18nService]
+    }
   ],
   templateUrl: './products.component.html',
   styleUrls: ['./products.component.scss'],
@@ -65,12 +96,16 @@ export class ProductsComponent {
 
   readonly searchControl = new FormControl<string>('');
   readonly products = signal<Product[]>([]);
+  readonly totalElements = signal<number>(0);
   readonly unitNames = signal<ReadonlyMap<string, string>>(new Map());
   readonly searchTerm = signal<string>('');
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
   readonly sortBy = signal<'name' | 'price' | 'stock'>('name');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly pageIndex = signal<number>(0);
+  readonly pageSize = signal<number>(GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE);
+  readonly pageSizeOptions = GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS;
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
 
@@ -83,38 +118,17 @@ export class ProductsComponent {
    */
   readonly canSelectCompany = this.permissionService.isRoot();
 
-  /**
-   * Products to render. A root session has nothing to show until a company is
-   * selected, because the backend rejects an unscoped query.
-   */
-  readonly visibleProducts = computed(() =>
-    this.canSelectCompany && !this.companyOid() ? [] : this.filteredProducts()
-  );
-
-  readonly filteredProducts = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    const source = [...this.products()];
-    const filtered = term
-      ? source.filter((product: Product) => product.name.toLowerCase().includes(term))
-      : source;
-
-    return [...filtered].sort((left: Product, right: Product) => {
-      let comparison = 0;
-      if (this.sortBy() === 'price') {
-        comparison = left.unitPublicCost - right.unitPublicCost;
-      } else if (this.sortBy() === 'stock') {
-        comparison = left.stock - right.stock;
-      } else {
-        comparison = left.name.localeCompare(right.name);
-      }
-      return this.sortDirection() === 'asc' ? comparison : -comparison;
-    });
-  });
-
   constructor() {
-    this.searchControl.valueChanges.subscribe((value: string | null) => {
-      this.searchTerm.set(value?.trim().toLowerCase() ?? '');
-    });
+    this.searchControl.valueChanges
+      .pipe(
+        debounceTime(GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((value: string | null) => {
+        this.searchTerm.set(value?.trim() ?? '');
+        this.pageIndex.set(0);
+        this.loadProducts();
+      });
     this.init();
   }
 
@@ -153,24 +167,40 @@ export class ProductsComponent {
   onCompanySelected(companyOid: string | null): void {
     this.companyOid.set(companyOid);
     this.companySelection.select(companyOid);
+    this.pageIndex.set(0);
     this.loadProducts();
   }
 
+  /**
+   * Loads the requested page of products from the backend.
+   *
+   * <p>Search term, sort and pagination are all resolved server-side, so every
+   * page turn, keystroke batch or sort change issues a new request.</p>
+   */
   loadProducts(): void {
-    if (this.isLoading()) {
-      return;
-    }
-
     if (this.canSelectCompany && !this.companyOid()) {
+      this.products.set([]);
+      this.totalElements.set(0);
       return;
     }
 
     this.isLoading.set(true);
-    this.productsService.getAllProducts(this.companyOid() ?? undefined).subscribe({
-      next: (response: ApiResponse<Product[]>) => {
-        const products = response.data ?? [];
-        this.products.set(products);
-        this.resolveUnitNames(products);
+    const term = this.searchTerm().trim();
+    const query: ProductPageQuery = {
+      companyOid: this.companyOid() ?? undefined,
+      name: term || undefined,
+      sortBy: this.sortBy(),
+      sortDirection: this.sortDirection(),
+      page: this.pageIndex(),
+      size: this.pageSize()
+    };
+
+    this.productsService.getProductsPage(query).subscribe({
+      next: (response: ApiResponse<ProductPage>) => {
+        const page = response.data;
+        this.products.set(page?.content ?? []);
+        this.totalElements.set(page?.totalElements ?? 0);
+        this.resolveUnitNames(page?.content ?? []);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -366,11 +396,23 @@ export class ProductsComponent {
   setSort(sortBy: 'name' | 'price' | 'stock'): void {
     if (this.sortBy() === sortBy) {
       this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-      return;
+    } else {
+      this.sortBy.set(sortBy);
+      this.sortDirection.set('asc');
     }
+    this.pageIndex.set(0);
+    this.loadProducts();
+  }
 
-    this.sortBy.set(sortBy);
-    this.sortDirection.set('asc');
+  /**
+   * Handles a paginator page change by loading the requested page.
+   *
+   * @param event Page event emitted by the paginator.
+   */
+  onPage(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    this.loadProducts();
   }
 
   /**

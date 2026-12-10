@@ -5,8 +5,9 @@ import { ApiResponse } from '../ports/api-response.interface';
 import { Sale, SaleHistorySummary, createSale, createSaleHistorySummary } from '../../domain/models/sale.model';
 import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
-import { mapSales } from './sale.mapper';
+import { mapSalePage, mapSales } from './sale.mapper';
 import { CreateSaleRequest } from '../dto/create-sale-request.dto';
+import { SalePage, SalePageQuery } from '../dto/sale-page.dto';
 import { SALES_URL } from '../../config/api-routes.constants';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { formatDateISO } from '@shared/utils/format.utils';
@@ -76,6 +77,37 @@ export class SalesService {
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
+  }
+
+  /**
+   * Retrieves one cursor page of the sales history with an optional product filter.
+   *
+   * <p>The same company and date range used by {@link getSalesByDateRange} are
+   * applied, but only the requested page is returned. When {@code productName}
+   * is present the backend keeps only the sales containing a product whose name
+   * matches the term, ignoring case. Navigation is keyset based: send back the
+   * {@code nextCursor} or {@code previousCursor} of a response. The company
+   * scope only takes effect for sessions without a company claim.</p>
+   *
+   * @param query Page query with the range, product filter, cursor and page size.
+   * @returns Observable with API response containing the requested page.
+   */
+  getSalesHistoryPage(query: SalePageQuery): Observable<ApiResponse<SalePage>> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/date-range/page`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: formatDateISO(query.startDate),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: formatDateISO(query.endDate),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
+          productName: query.productName,
+          sortBy: query.sortBy,
+          sortDirection: query.sortDirection,
+          cursor: query.cursor,
+          direction: query.direction,
+          size: String(query.size)
+        }
+      })
+      .pipe(map((response) => this.withMappedData(response, mapSalePage(response.data))));
   }
 
   /**

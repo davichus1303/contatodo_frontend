@@ -106,7 +106,15 @@
     "NOT_AVAILABLE": "N/A"
   },
   "GENERAL": {
-    "CLOSE": "Cerrar"
+    "CLOSE": "Cerrar",
+    "ITEMS_PER_PAGE": "Productos por página",
+    "ITEMS_PER_PAGE_GENERIC": "Elementos por página",
+    "FIRST_PAGE": "Primera página",
+    "PREVIOUS_PAGE": "Página anterior",
+    "NEXT_PAGE": "Página siguiente",
+    "LAST_PAGE": "Última página",
+    "PAGE_RANGE": "{{start}} – {{end}} de {{total}}",
+    "PAGE_RANGE_EMPTY": "0 de 0"
   },
   "AUTH": {
     "MESSAGES": {

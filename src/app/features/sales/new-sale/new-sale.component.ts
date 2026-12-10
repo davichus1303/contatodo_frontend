@@ -325,22 +325,24 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    * @returns Observable that completes once the results are rendered.
    */
   private loadNameMatches(term: string): Observable<void> {
-    return this.productsService.getProductsByName(term, this.companyOid() ?? undefined).pipe(
-      map((response) => {
-        const results = (response.data ?? []).slice(0, SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS);
-        this.searchResults.set(results);
-        this.noSearchResults.set(results.length === 0);
-        this.isSearching.set(false);
-        return void 0;
-      }),
-      catchError(() => {
-        this.searchResults.set([]);
-        this.noSearchResults.set(true);
-        this.isSearching.set(false);
-        this.notifications.error(this.i18nService.translate('sales.errorLoadingProducts'));
-        return of(void 0);
-      })
-    );
+    return this.productsService
+      .getProductsByName(term, this.companyOid() ?? undefined, SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS)
+      .pipe(
+        map((response) => {
+          const results = response.data ?? [];
+          this.searchResults.set(results);
+          this.noSearchResults.set(results.length === 0);
+          this.isSearching.set(false);
+          return void 0;
+        }),
+        catchError(() => {
+          this.searchResults.set([]);
+          this.noSearchResults.set(true);
+          this.isSearching.set(false);
+          this.notifications.error(this.i18nService.translate('sales.errorLoadingProducts'));
+          return of(void 0);
+        })
+      );
   }
 
   /**

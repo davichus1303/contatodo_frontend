@@ -5,6 +5,7 @@ import { HTTP_PORT } from '../ports/http.port';
 import { AuthService } from '../../auth/auth.service';
 import { Product } from '../../domain/models/product.model';
 import { ProductCreatePayload, ProductUpdatePayload } from '../dto/product-request.dto';
+import { ProductPage } from '../dto/product-page.dto';
 import { PRODUCTS_URL } from '../../config/api-routes.constants';
 
 describe('ProductsService', () => {
@@ -72,6 +73,65 @@ describe('ProductsService', () => {
 
     expect(httpMock.get).toHaveBeenCalledWith(PRODUCTS_URL, {
       params: { companyOid: 'company-9' }
+    });
+  });
+
+  it('should fetch a products page with filters, sorting and pagination', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: { content: [rawProduct], page: 1, size: 10, totalElements: 11, totalPages: 2 }
+      })
+    );
+
+    let page: ProductPage | undefined;
+    service
+      .getProductsPage({
+        companyOid: 'company-9',
+        name: 'ceviche',
+        sortBy: 'price',
+        sortDirection: 'desc',
+        page: 1,
+        size: 10
+      })
+      .subscribe((response) => (page = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/page`, {
+      params: {
+        companyOid: 'company-9',
+        name: 'ceviche',
+        sortBy: 'price',
+        sortDirection: 'desc',
+        page: '1',
+        size: '10'
+      }
+    });
+    expect(page?.content[0].id).toBe('p1');
+    expect(page?.totalElements).toBe(11);
+    expect(page?.totalPages).toBe(2);
+  });
+
+  it('should send the page and size as strings when the optional filters are absent', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }
+      })
+    );
+
+    service.getProductsPage({ page: 0, size: 10 }).subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/page`, {
+      params: {
+        companyOid: undefined,
+        name: undefined,
+        sortBy: undefined,
+        sortDirection: undefined,
+        page: '0',
+        size: '10'
+      }
     });
   });
 

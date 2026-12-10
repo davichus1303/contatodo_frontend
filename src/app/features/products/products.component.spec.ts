@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -7,16 +7,19 @@ import { By } from '@angular/platform-browser';
 import { EventEmitter } from '@angular/core';
 import { of } from 'rxjs';
 import { MatSelect } from '@angular/material/select';
+import { PageEvent } from '@angular/material/paginator';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
 import { ProductsComponent } from './products.component';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
+import { ProductPage } from '@core/application/dto/product-page.dto';
 import { Product } from '@core/domain/models/product.model';
 import { Company } from '@core/domain/models/company.model';
 import { Branch } from '@core/domain/models/branch.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { PRODUCTS_URL } from '@core/config/api-routes.constants';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
  * Coverage for the root-only company selector on the products page.
@@ -110,12 +113,29 @@ describe('ProductsComponent', () => {
     fixture.detectChanges();
   }
 
-  function flushProducts(data: Product[]): void {
-    const request = httpTesting.expectOne(
-      (req) => req.method === 'GET' && req.url.includes(PRODUCTS_URL) && !req.url.includes('available')
+  function pageRequest() {
+    return httpTesting.expectOne(
+      (req) => req.method === 'GET' && req.url === `${PRODUCTS_URL}/page`
     );
+  }
+
+  function flushProducts(
+    data: Product[],
+    metadata: Partial<Pick<ProductPage, 'page' | 'size' | 'totalElements' | 'totalPages'>> = {}
+  ): void {
+    const request = pageRequest();
     expect(request.request.params.get('companyOid')).toBe(component.companyOid());
-    request.flush({ status: 200, message: 'OK', data } satisfies ApiResponse<Product[]>);
+
+    const page = metadata.page ?? component.pageIndex();
+    const size = metadata.size ?? component.pageSize();
+    const totalElements = metadata.totalElements ?? data.length;
+    const totalPages = metadata.totalPages ?? (size > 0 ? Math.ceil(totalElements / size) : 0);
+
+    request.flush({
+      status: 200,
+      message: 'OK',
+      data: { content: data, page, size, totalElements, totalPages }
+    } satisfies ApiResponse<ProductPage>);
     fixture.detectChanges();
   }
 
@@ -141,20 +161,25 @@ describe('ProductsComponent', () => {
   });
 
   describe('non-root session', () => {
-    it('should load products on init without requesting the company catalog', () => {
+    it('should load the first products page on init without requesting the company catalog', () => {
       createComponent();
 
-      const request = httpTesting.expectOne(
-        (req) => req.method === 'GET' && req.url.includes(PRODUCTS_URL) && !req.url.includes('available')
-      );
-      expect(request.request.url).toBe(PRODUCTS_URL);
       expect(httpTesting.match((req) => req.url.endsWith('/companies/active')).length).toBe(0);
 
-      request.flush({ status: 200, message: 'OK', data: sampleProducts } satisfies ApiResponse<Product[]>);
+      const request = pageRequest();
+      expect(request.request.url).toBe(`${PRODUCTS_URL}/page`);
+      expect(request.request.params.get('page')).toBe('0');
+      expect(request.request.params.get('size')).toBe(String(GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE));
+
+      request.flush({
+        status: 200,
+        message: 'OK',
+        data: { content: sampleProducts, page: 0, size: 10, totalElements: 2, totalPages: 1 }
+      } satisfies ApiResponse<ProductPage>);
       fixture.detectChanges();
 
       expect(component.products().length).toBe(2);
-      expect(component.filteredProducts().length).toBe(2);
+      expect(component.totalElements()).toBe(2);
     });
 
     it('should not render the company selector', () => {
@@ -165,15 +190,29 @@ describe('ProductsComponent', () => {
       expect(fixture.nativeElement.querySelector('.company-selector')).toBeNull();
     });
 
-    it('should filter products by search term', () => {
+    it('should debounce the search term and reload the first page', fakeAsync(() => {
       createComponent();
-      flushProducts(sampleProducts);
+      flushProducts(sampleProducts, { totalElements: 20, totalPages: 2 });
+      component.pageIndex.set(1);
 
       component.searchControl.setValue('ceviche');
+      tick(GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS);
 
-      const visibleNames = component.filteredProducts().map((product: Product) => product.name);
-      expect(visibleNames).toEqual(['Ceviche']);
-    });
+      const request = pageRequest();
+      expect(request.request.params.get('name')).toBe('ceviche');
+      expect(request.request.params.get('page')).toBe('0');
+
+      request.flush({
+        status: 200,
+        message: 'OK',
+        data: { content: [sampleProducts[0]], page: 0, size: 10, totalElements: 1, totalPages: 1 }
+      } satisfies ApiResponse<ProductPage>);
+      fixture.detectChanges();
+
+      expect(component.products().map((product) => product.name)).toEqual(['Ceviche']);
+      expect(component.totalElements()).toBe(1);
+      flush();
+    }));
 
     it('should render the pack size when the product declares one', () => {
       createComponent();
@@ -191,15 +230,80 @@ describe('ProductsComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain('Bodega: 0');
     });
 
-    it('should sort products by price ascending and toggle to descending', () => {
+    it('should request server-side sorting by price and toggle the direction', () => {
       createComponent();
       flushProducts(sampleProducts);
 
       component.setSort('price');
-      expect(component.filteredProducts()[0].name).toBe('Arroz con pollo');
+      let request = pageRequest();
+      expect(request.request.params.get('sortBy')).toBe('price');
+      expect(request.request.params.get('sortDirection')).toBe('asc');
+      expect(request.request.params.get('page')).toBe('0');
+
+      request.flush({
+        status: 200,
+        message: 'OK',
+        data: {
+          content: [sampleProducts[1], sampleProducts[0]],
+          page: 0,
+          size: 10,
+          totalElements: 2,
+          totalPages: 1
+        }
+      } satisfies ApiResponse<ProductPage>);
+      fixture.detectChanges();
+      expect(component.products()[0].name).toBe('Arroz con pollo');
 
       component.setSort('price');
-      expect(component.filteredProducts()[0].name).toBe('Ceviche');
+      request = pageRequest();
+      expect(request.request.params.get('sortDirection')).toBe('desc');
+
+      request.flush({
+        status: 200,
+        message: 'OK',
+        data: {
+          content: [sampleProducts[0], sampleProducts[1]],
+          page: 0,
+          size: 10,
+          totalElements: 2,
+          totalPages: 1
+        }
+      } satisfies ApiResponse<ProductPage>);
+      fixture.detectChanges();
+      expect(component.products()[0].name).toBe('Ceviche');
+    });
+
+    it('should load the page requested by the paginator', () => {
+      createComponent();
+      flushProducts(sampleProducts, { totalElements: 25, totalPages: 3 });
+
+      component.onPage({
+        length: 25,
+        pageIndex: 1,
+        pageSize: 20,
+        previousPageIndex: 0
+      } as PageEvent);
+
+      const request = pageRequest();
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('size')).toBe('20');
+
+      request.flush({
+        status: 200,
+        message: 'OK',
+        data: {
+          content: [sampleProducts[0]],
+          page: 1,
+          size: 20,
+          totalElements: 25,
+          totalPages: 2
+        }
+      } satisfies ApiResponse<ProductPage>);
+      fixture.detectChanges();
+
+      expect(component.pageIndex()).toBe(1);
+      expect(component.pageSize()).toBe(20);
+      expect(component.products().length).toBe(1);
     });
   });
 
@@ -218,10 +322,9 @@ describe('ProductsComponent', () => {
         data: sampleCompanies
       } satisfies ApiResponse<Company[]>);
 
-      expect(
-        httpTesting.match((req) => req.method === 'GET' && req.url.includes(PRODUCTS_URL) && !req.url.includes('available')).length
-      ).toBe(0);
-      expect(component.visibleProducts()).toEqual([]);
+      expect(httpTesting.match((req) => req.url === `${PRODUCTS_URL}/page`).length).toBe(0);
+      expect(component.products()).toEqual([]);
+      expect(component.totalElements()).toBe(0);
     });
 
     it('should render the selector and hold the active companies as its options', () => {
@@ -255,7 +358,7 @@ describe('ProductsComponent', () => {
       fixture.detectChanges();
       flushProducts(sampleProducts);
 
-      expect(component.visibleProducts().length).toBe(2);
+      expect(component.products().length).toBe(2);
     });
 
     it('should show the products of the selected company only', () => {
@@ -263,11 +366,11 @@ describe('ProductsComponent', () => {
       flushCompanies(sampleCompanies);
       component.onCompanySelected('company-1');
       fixture.detectChanges();
-      flushProducts(sampleProducts);
+      flushProducts([sampleProducts[1], sampleProducts[0]]);
 
-      expect(component.visibleProducts().length).toBe(2);
-      expect(component.visibleProducts()[0].name).toBe('Arroz con pollo');
-      expect(component.visibleProducts()[1].name).toBe('Ceviche');
+      expect(component.products().length).toBe(2);
+      expect(component.products()[0].name).toBe('Arroz con pollo');
+      expect(component.products()[1].name).toBe('Ceviche');
     });
 
     it('should inherit a previously selected company and load its products immediately', () => {
@@ -279,7 +382,7 @@ describe('ProductsComponent', () => {
       flushCompanies(sampleCompanies);
       flushProducts(sampleProducts);
 
-      expect(component.visibleProducts().length).toBe(2);
+      expect(component.products().length).toBe(2);
     });
 
     it('should persist the selected company for the other pages to inherit', () => {
