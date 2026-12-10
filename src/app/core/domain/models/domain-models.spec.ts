@@ -413,4 +413,39 @@ describe('createUser', () => {
       expect(result.error.map((currentError) => currentError.field)).toContain('company.id');
     }
   });
+
+  it('should map the embedded branch reference and branchOid', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      branchOid: 'b1',
+      branch: { oid: 'b1', name: '  Matriz  ' }
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.branchOid).toBe('b1');
+      expect(result.value.branch?.oid).toBe('b1');
+      expect(result.value.branch?.name).toBe('Matriz');
+    }
+  });
+
+  it('should reject an invalid embedded branch', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      branch: { oid: 'b1' }
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('branch');
+    }
+  });
 });
