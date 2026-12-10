@@ -14,9 +14,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { Branch } from '@core/domain/models/branch.model';
 import { Company } from '@core/domain/models/company.model';
 import { Role } from '@core/domain/models/role.model';
 import { User } from '@core/domain/models/user.model';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { RolesService } from '@core/application/roles/roles.service';
 import { UsersService } from '@core/application/users/users.service';
@@ -38,6 +40,7 @@ type UserFormModel = {
   phoneNumber: FormControl<string>;
   roleId: FormControl<string>;
   companyOid: FormControl<string>;
+  branchOid: FormControl<string>;
   password: FormControl<string>;
 };
 
@@ -75,6 +78,7 @@ export class UserFormDialogComponent {
   private readonly usersService = inject(UsersService);
   private readonly rolesService = inject(RolesService);
   private readonly companiesService = inject(CompaniesService);
+  private readonly branchesService = inject(BranchesService);
   private readonly notifications = inject(NotificationService);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -87,8 +91,10 @@ export class UserFormDialogComponent {
 
   roles: Role[] = [];
   companies: Company[] = [];
+  branches: Branch[] = [];
   isLoadingRoles = false;
   isLoadingCompanies = false;
+  isLoadingBranches = false;
   isSaving = false;
 
   readonly form: FormGroup<UserFormModel>;
@@ -99,6 +105,7 @@ export class UserFormDialogComponent {
   private initialPhoneNumber = GENERAL_CONSTANTS.EMPTY;
   private initialRoleId = GENERAL_CONSTANTS.EMPTY;
   private initialCompanyOid = GENERAL_CONSTANTS.EMPTY;
+  private initialBranchOid = GENERAL_CONSTANTS.EMPTY;
 
   constructor() {
     this.form = this.formBuilder.group({
@@ -116,6 +123,7 @@ export class UserFormDialogComponent {
         validators: [Validators.required]
       }),
       companyOid: this.formBuilder.control(GENERAL_CONSTANTS.EMPTY),
+      branchOid: this.formBuilder.control(GENERAL_CONSTANTS.EMPTY),
       password: this.formBuilder.control(GENERAL_CONSTANTS.EMPTY, {
         validators: this.isEditMode ? [] : [Validators.required]
       })
@@ -128,7 +136,8 @@ export class UserFormDialogComponent {
         email: this.user.email,
         phoneNumber: this.user.phoneNumber ?? GENERAL_CONSTANTS.EMPTY,
         roleId: this.user.role?.id ?? GENERAL_CONSTANTS.EMPTY,
-        companyOid: this.user.companyOid ?? GENERAL_CONSTANTS.EMPTY
+        companyOid: this.user.companyOid ?? GENERAL_CONSTANTS.EMPTY,
+        branchOid: this.user.branch?.oid ?? this.user.branchOid ?? GENERAL_CONSTANTS.EMPTY
       });
     } else {
       if (this.generatePassword) {
@@ -146,6 +155,7 @@ export class UserFormDialogComponent {
     this.initialPhoneNumber = initialValue.phoneNumber;
     this.initialRoleId = initialValue.roleId;
     this.initialCompanyOid = initialValue.companyOid;
+    this.initialBranchOid = initialValue.branchOid;
 
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -153,6 +163,7 @@ export class UserFormDialogComponent {
 
     this.loadRoles();
     this.loadCompanies();
+    this.loadBranches();
   }
 
   /**
@@ -162,7 +173,7 @@ export class UserFormDialogComponent {
    * so an update is never sent with the original values.
    */
   get isSubmitDisabled(): boolean {
-    return this.isSaving || this.isLoadingRoles || this.isLoadingCompanies || this.form.invalid || (this.isEditMode && !this.hasChanges);
+    return this.isSaving || this.isLoadingRoles || this.isLoadingCompanies || this.isLoadingBranches || this.form.invalid || (this.isEditMode && !this.hasChanges);
   }
 
   /**
@@ -177,6 +188,7 @@ export class UserFormDialogComponent {
       current.phoneNumber !== this.initialPhoneNumber ||
       current.roleId !== this.initialRoleId ||
       current.companyOid !== this.initialCompanyOid ||
+      current.branchOid !== this.initialBranchOid ||
       current.password.length > 0;
   }
 
@@ -247,6 +259,49 @@ export class UserFormDialogComponent {
   }
 
   /**
+   * Loads the branches of the company that scopes the form.
+   *
+   * <p>The company comes from the dialog input in create mode and from the
+   * edited user in edit mode. When neither provides one the backend resolves
+   * the session company. The branch stays optional while the catalog is
+   * empty; once branches exist the select becomes required.</p>
+   */
+  private loadBranches(): void {
+    this.isLoadingBranches = true;
+
+    this.branchesService.getBranches(this.branchCompanyOid()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (response) => {
+        this.branches = response.data ?? [];
+        this.updateBranchValidators();
+        this.isLoadingBranches = false;
+        this.changeDetectorRef.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.isLoadingBranches = false;
+        this.notifications.error(extractApiErrorMessage(error, this.labels.branchesError ?? ''));
+        this.changeDetectorRef.markForCheck();
+      }
+    });
+  }
+
+  /**
+   * Resolves the company whose branches the select offers.
+   *
+   * @returns Company identifier supplied by the caller or carried by the edited user.
+   */
+  private branchCompanyOid(): string | undefined {
+    return this.data.companyOid ?? this.user?.companyOid ?? undefined;
+  }
+
+  /**
+   * Applies the required validator only when the company has branches to pick.
+   */
+  private updateBranchValidators(): void {
+    this.form.controls.branchOid.setValidators(this.branches.length > 0 ? [Validators.required] : []);
+    this.form.controls.branchOid.updateValueAndValidity();
+  }
+
+  /**
    * Builds the user object from the form data and creates the user.
    */
   private createUser(): void {
@@ -262,6 +317,11 @@ export class UserFormDialogComponent {
       password: this.form.controls.password.value,
       companyOid: companyOid || undefined
     };
+
+    const branchOid = this.form.controls.branchOid.value;
+    if (branchOid) {
+      payload.branch = { oid: branchOid };
+    }
 
     this.usersService.createUser(payload).subscribe({
       next: () => {
@@ -304,6 +364,11 @@ export class UserFormDialogComponent {
     const password = this.form.controls.password.value;
     if (password) {
       payload.password = password;
+    }
+
+    const branchOid = this.form.controls.branchOid.value;
+    if (branchOid && branchOid !== this.initialBranchOid) {
+      payload.branch = { oid: branchOid };
     }
 
     this.usersService.updateUser(userId, payload).subscribe({

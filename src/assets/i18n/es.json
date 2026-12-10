@@ -516,11 +516,13 @@
     "EMPTY_STATE": "No se encontraron usuarios",
     "NO_ROLE": "Sin rol",
     "NO_PHONE": "Sin teléfono",
+    "NO_BRANCH": "Sin sucursal",
     "FIELDS": {
       "EMAIL": "Correo",
       "USERNAME": "Usuario",
       "PHONE": "Teléfono",
-      "ROLE": "Rol"
+      "ROLE": "Rol",
+      "BRANCH": "Sucursal"
     },
     "STATUS": {
       "ACTIVE": "Activo",
@@ -568,11 +570,15 @@
       "CANCEL": "Cancelar",
       "SAVE": "Guardar",
       "COMPANY_LABEL": "Compañía",
-      "COMPANY_PLACEHOLDER": "Selecciona una compañía"
+      "COMPANY_PLACEHOLDER": "Selecciona una compañía",
+      "BRANCH_LABEL": "Sucursal",
+      "BRANCH_PLACEHOLDER": "Selecciona una sucursal",
+      "BRANCH_REQUIRED": "Selecciona una sucursal"
     },
     "MESSAGES": {
       "ERROR_LOADING": "Error cargando usuarios",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "UPDATE_SUCCESS": "Usuario actualizado exitosamente",
       "UPDATE_ERROR": "Error actualizando el usuario",
       "CREATED": "Usuario creado exitosamente",

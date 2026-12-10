@@ -7,8 +7,10 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
 import { UsersService } from '@core/application/users/users.service';
 import { RolesService } from '@core/application/roles/roles.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { Role } from '@core/domain/models/role.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { Company } from '@core/domain/models/company.model';
 import { UserFormDialogData, UserFormDialogLabels } from '@shared/interfaces/user-form-dialog.interfaces';
 import { UserRequest } from '@core/application/dto/user-request.dto';
@@ -21,6 +23,7 @@ describe('UserFormDialogComponent', () => {
   let updateUserSpy: jasmine.Spy;
   let getRolesSpy: jasmine.Spy;
   let getCompaniesSpy: jasmine.Spy;
+  let getBranchesSpy: jasmine.Spy;
   let successSpy: jasmine.Spy;
   let errorSpy: jasmine.Spy;
   let closeSpy: jasmine.Spy;
@@ -39,6 +42,10 @@ describe('UserFormDialogComponent', () => {
     rolePlaceholder: 'Selecciona un rol',
     companyLabel: 'Compañía',
     companyPlaceholder: 'Selecciona una compañía',
+    branchLabel: 'Sucursal',
+    branchPlaceholder: 'Selecciona una sucursal',
+    branchRequired: 'requerido',
+    branchesError: 'error sucursales',
     passwordLabel: 'Contraseña',
     passwordPlaceholder: 'Contraseña generada',
     passwordEditPlaceholder: 'Nueva contraseña (opcional)',
@@ -119,6 +126,21 @@ describe('UserFormDialogComponent', () => {
     }
   ];
 
+  const branchesData: Branch[] = [
+    {
+      id: 'b1',
+      name: 'Matriz',
+      isDelete: false,
+      isActive: true
+    },
+    {
+      id: 'b2',
+      name: 'Sucursal Norte',
+      isDelete: false,
+      isActive: true
+    }
+  ];
+
   function configureDialog(data: UserFormDialogData): void {
     TestBed.configureTestingModule({
       imports: [UserFormDialogComponent, MatSelectModule],
@@ -128,6 +150,7 @@ describe('UserFormDialogComponent', () => {
         { provide: UsersService, useValue: { createUser: createUserSpy, updateUser: updateUserSpy } },
         { provide: RolesService, useValue: { getRoles: getRolesSpy } },
         { provide: CompaniesService, useValue: { getCompanies: getCompaniesSpy } },
+        { provide: BranchesService, useValue: { getBranches: getBranchesSpy } },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
         provideAnimationsAsync()
       ]
@@ -143,6 +166,7 @@ describe('UserFormDialogComponent', () => {
     updateUserSpy = jasmine.createSpy('updateUser').and.returnValue(of({ status: 200, message: 'OK', data: null }));
     getRolesSpy = jasmine.createSpy('getRoles').and.returnValue(of({ status: 200, message: 'OK', data: rolesData }));
     getCompaniesSpy = jasmine.createSpy('getCompanies').and.returnValue(of({ status: 200, message: 'OK', data: companiesData }));
+    getBranchesSpy = jasmine.createSpy('getBranches').and.returnValue(of({ status: 200, message: 'OK', data: [] }));
     successSpy = jasmine.createSpy('success');
     errorSpy = jasmine.createSpy('error');
     closeSpy = jasmine.createSpy('close');
@@ -450,5 +474,106 @@ describe('UserFormDialogComponent', () => {
     expect(errorSpy).toHaveBeenCalled();
     expect(closeSpy).not.toHaveBeenCalled();
     expect(component.isSaving).toBeFalse();
+  });
+
+  it('should load the branches of the given company', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({
+      generatePassword: true,
+      showTemporaryPasswordNote: true,
+      companyOid: 'c1',
+      labels
+    });
+
+    expect(getBranchesSpy).toHaveBeenCalledWith('c1');
+    expect(component.branches.length).toBe(2);
+    expect(component.isLoadingBranches).toBeFalse();
+  });
+
+  it('should load the branches of the edited user company in edit mode', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({
+      generatePassword: false,
+      showTemporaryPasswordNote: false,
+      user: { ...userToEdit, companyOid: 'c2' },
+      labels
+    });
+
+    expect(getBranchesSpy).toHaveBeenCalledWith('c2');
+  });
+
+  it('should leave the branch optional when the company has no branches', () => {
+    configureDialog({ generatePassword: true, showTemporaryPasswordNote: true, labels });
+
+    expect(component.form.controls.branchOid.hasError('required')).toBeFalse();
+  });
+
+  it('should require a branch when the company has branches', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({ generatePassword: true, showTemporaryPasswordNote: true, labels });
+
+    expect(component.form.controls.branchOid.hasError('required')).toBeTrue();
+
+    component.form.controls.userName.setValue('jperez');
+    component.form.controls.name.setValue('Juan Perez');
+    component.form.controls.email.setValue('juan@empresa.com');
+    component.form.controls.roleId.setValue('r2');
+    component.form.controls.password.setValue('Clave123!');
+
+    component.submit();
+
+    expect(createUserSpy).not.toHaveBeenCalled();
+  });
+
+  it('should send the selected branch when creating the user', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({ generatePassword: true, showTemporaryPasswordNote: true, labels });
+
+    component.form.controls.userName.setValue('jperez');
+    component.form.controls.name.setValue('Juan Perez');
+    component.form.controls.email.setValue('juan@empresa.com');
+    component.form.controls.roleId.setValue('r2');
+    component.form.controls.branchOid.setValue('b2');
+    component.form.controls.password.setValue('Clave123!');
+
+    component.submit();
+
+    expect(createUserSpy).toHaveBeenCalledWith(jasmine.objectContaining({ branch: { oid: 'b2' } }));
+  });
+
+  it('should prefill the branch of the edited user', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({
+      generatePassword: false,
+      showTemporaryPasswordNote: false,
+      user: { ...userToEdit, branch: { oid: 'b1', name: 'Matriz' }, branchOid: 'b1' },
+      labels
+    });
+
+    expect(component.form.controls.branchOid.value).toBe('b1');
+    expect(component.hasChanges).toBeFalse();
+  });
+
+  it('should send the branch only when it changed in edit mode', () => {
+    getBranchesSpy.and.returnValue(of({ status: 200, message: 'OK', data: branchesData }));
+    configureDialog({
+      generatePassword: false,
+      showTemporaryPasswordNote: false,
+      user: { ...userToEdit, branch: { oid: 'b1', name: 'Matriz' }, branchOid: 'b1' },
+      labels
+    });
+
+    component.form.controls.name.setValue('David Actualizado');
+    component.submit();
+
+    const unchangedPayload = updateUserSpy.calls.mostRecent().args[1] as Partial<UserRequest>;
+    expect(unchangedPayload.branch).toBeUndefined();
+
+    updateUserSpy.calls.reset();
+    component.form.controls.branchOid.setValue('b2');
+    component.submit();
+
+    const changedPayload = updateUserSpy.calls.mostRecent().args[1] as Partial<UserRequest>;
+    expect(changedPayload.branch).toEqual({ oid: 'b2' });
   });
 });
