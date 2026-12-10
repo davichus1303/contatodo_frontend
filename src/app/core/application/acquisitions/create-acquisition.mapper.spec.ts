@@ -20,6 +20,7 @@ describe('toCreateAcquisitionRequest', () => {
       observations: null,
       newProductDescription: null,
       newProductStock: null,
+      branches: [],
       ...overrides
     };
   }
@@ -143,6 +144,20 @@ describe('toCreateAcquisitionRequest', () => {
 
       expect(request.unitOfMeasures).toBeUndefined();
     });
+
+    it('should send the branch distribution without the display name', () => {
+      const request = toCreateAcquisitionRequest(baseModel({
+        branches: [
+          { branchOid: 'branch-1', branchName: 'Centro', quantity: 3 },
+          { branchOid: 'branch-2', branchName: 'Norte', quantity: 2 }
+        ]
+      }));
+
+      expect(request.branches).toEqual([
+        { branchOid: 'branch-1', quantity: 3 },
+        { branchOid: 'branch-2', quantity: 2 }
+      ]);
+    });
   });
 
   describe('when the type does not affect inventory', () => {
@@ -184,6 +199,7 @@ describe('toCreateAcquisitionRequest', () => {
       expect(request.unitOfMeasure).toBe('uom-kg');
       expect(request.unitOfMeasures).toBeUndefined();
       expect(request.packSize).toBeUndefined();
+      expect(request.branches).toBeUndefined();
     });
   });
 

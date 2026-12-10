@@ -58,6 +58,12 @@ export function toCreateAcquisitionRequest(
         request.packSize = model.packSize;
       }
     }
+    if (model.branches.length > 0) {
+      request.branches = model.branches.map((branch) => ({
+        branchOid: branch.branchOid,
+        quantity: branch.quantity
+      }));
+    }
   } else {
     if (model.productSearchRaw && typeof model.productSearchRaw === 'string') {
       request.productName = model.productSearchRaw.trim();

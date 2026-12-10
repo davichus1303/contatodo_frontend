@@ -2,18 +2,19 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Product } from '@core/domain/models/product.model';
+import { Product, ProductBranch } from '@core/domain/models/product.model';
 import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ACQUISITIONS_CONSTANTS } from '@shared/constants/acquisitions.constants';
 import { UnitOfMeasureSelectComponent } from '@shared/components/unit-of-measure-select/unit-of-measure-select.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { I18nService } from '@core/i18n/i18n.service';
 import { AcquisitionFormModel } from './acquisition-form.model';
 
@@ -31,13 +32,13 @@ import { AcquisitionFormModel } from './acquisition-form.model';
     CommonModule,
     ReactiveFormsModule,
     MatButtonModule,
-    MatIconModule,
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
     MatAutocompleteModule,
     MatProgressSpinnerModule,
-    UnitOfMeasureSelectComponent
+    UnitOfMeasureSelectComponent,
+    BranchAssignmentComponent
   ],
   templateUrl: './acquisition-form.component.html',
   styleUrls: ['./acquisition-form.component.scss'],
@@ -54,6 +55,8 @@ export class AcquisitionFormComponent {
   readonly products = input<Product[]>([]);
   /** Active units of measure of the company, used by the unit selectors. */
   readonly units = input<UnitOfMeasure[]>([]);
+  /** Non-deleted branches of the company used by the branch assignment table. */
+  readonly branches = input<Branch[]>([]);
   /** True while the container is submitting the acquisition. */
   readonly isSaving = input<boolean>(false);
 
@@ -74,6 +77,85 @@ export class AcquisitionFormComponent {
   readonly newProductStock = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
 
   readonly selectedAcquisitionTypeId = signal<string | null>(null);
+
+  readonly branchAssignments = signal<readonly ProductBranch[]>([]);
+  /** Minimum quantity per branch assignment; acquisitions must distribute at least one unit. */
+  readonly branchMinQuantity = ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+  /**
+   * Unit real cost captured from the selected product.
+   *
+   * <p>Editable only while an existing product is acquired through the branch
+   * table; it drives the default real cost as `unit cost × branch total`.</p>
+   */
+  readonly manualUnitRealCost = signal<number | null>(null);
+
+  /**
+   * Active branches that can receive acquired stock.
+   *
+   * <p>Inactive branches are excluded because the backend rejects them, so a
+   * company without active branches sees no branch section at all.</p>
+   */
+  readonly activeBranches = computed(() => this.branches().filter(branch => branch.isActive));
+
+  /** Whether the branch assignment section applies to the current acquisition. */
+  readonly showBranchSection = computed(
+    () => this.affectsInventory() && this.activeBranches().length > 0
+  );
+
+  readonly hasBranchAssignments = computed(() => this.branchAssignments().length > 0);
+
+  /**
+   * Whether the unit real cost is a manual input instead of the derived display.
+   *
+   * <p>Only an existing product acquired through the branch table exposes the
+   * unit real cost as editable, seeded from the product itself.</p>
+   */
+  readonly isUnitRealCostEditable = computed(
+    () => this.showBranchSection() && this.selectedProduct() !== null && !this.isNewProduct()
+  );
+
+  /** Quantity being acquired, in the acquisition unit. */
+  private readonly acquiredQuantity = computed(() =>
+    this.isNewProduct()
+      ? (this.newProductStock() || ACQUISITIONS_CONSTANTS.NUMBERS.ZERO)
+      : (this.quantity() || ACQUISITIONS_CONSTANTS.NUMBERS.ZERO)
+  );
+
+  private readonly branchAssignmentsTotal = computed(() =>
+    this.branchAssignments().reduce((sum, branch) => sum + branch.quantity, 0)
+  );
+
+  /**
+   * Branch total expressed in base units.
+   *
+   * <p>Pack acquisitions multiply the total by the product pack size, matching
+   * the backend conversion that keeps inventory in base units.</p>
+   *
+   * @param total Branch total in the acquisition unit.
+   * @returns Total expressed in base units.
+   */
+  private branchBaseTotal(total: number): number {
+    const packSize = this.selectedProduct()?.packSize;
+    const factor = this.selectedAcquisitionUnitIsPack() && packSize ? packSize : ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+    return total * factor;
+  }
+
+  /**
+   * Whether the branch table satisfies the inventory rules.
+   *
+   * <p>When branches exist, at least one assignment is required and the
+   * quantities must add up to the acquired quantity, mirroring the backend
+   * invariant that keeps the branch breakdown equal to the stock delta.</p>
+   */
+  readonly branchAssignmentsValid = computed(() => {
+    if (!this.showBranchSection()) {
+      return true;
+    }
+    if (!this.hasBranchAssignments()) {
+      return false;
+    }
+    return this.branchAssignmentsTotal() === this.acquiredQuantity();
+  });
 
   readonly selectedAcquisitionType = computed(() => {
     const id = this.selectedAcquisitionTypeId();
@@ -380,6 +462,7 @@ export class AcquisitionFormComponent {
              unitOfMeasureValid &&
              newProductUnitsValid &&
              packSizeValid &&
+             this.branchAssignmentsValid() &&
              (!isNewProduct || this.productFieldsValid());
     }
 
@@ -476,6 +559,8 @@ export class AcquisitionFormComponent {
     unitOfMeasureControl?.setValue(null);
     packSizeControl?.setValue(null, { emitEvent: false });
     this.selectedProduct.set(null);
+    this.manualUnitRealCost.set(null);
+    this.branchAssignments.set([]);
 
     if (affectsInv) {
       // Add required validators back
@@ -505,12 +590,57 @@ export class AcquisitionFormComponent {
   }
 
   /**
+   * Applies the branch total emitted by the shared assignment table.
+   *
+   * <p>The acquired quantity is derived from the branch breakdown, so the
+   * total lands on the quantity control of the current flow: `quantity` for
+   * existing products and `newProductStock` for brand-new products.</p>
+   *
+   * @param total Sum of the assigned branch quantities.
+   */
+  onBranchTotalChange(total: number): void {
+    const controlName = this.isNewProduct() ? 'newProductStock' : 'quantity';
+    this.acquisitionForm.get(controlName)?.setValue(total);
+    this.syncRealCostWithBranches(total);
+  }
+
+  /**
+   * Reads the unit real cost typed for an existing product acquired by branches.
+   *
+   * @param event Input event of the unit real cost field.
+   */
+  onUnitRealCostInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    const parsed = value === '' ? null : Number(value);
+    this.manualUnitRealCost.set(parsed !== null && !Number.isNaN(parsed) ? parsed : null);
+    this.syncRealCostWithBranches(this.branchAssignmentsTotal());
+  }
+
+  /**
+   * Defaults the real cost to `unit real cost × branch total in base units`.
+   *
+   * <p>Only applies while an existing product is distributed through the
+   * branch table; the control stays editable so the operator can override the
+   * suggestion until the next branch or unit cost change.</p>
+   *
+   * @param total Branch total in the acquisition unit.
+   */
+  private syncRealCostWithBranches(total: number): void {
+    const unitCost = this.manualUnitRealCost();
+    if (!this.isUnitRealCostEditable() || unitCost === null) {
+      return;
+    }
+    this.acquisitionForm.get('realCost')?.setValue(unitCost * this.branchBaseTotal(total));
+  }
+
+  /**
    * Selects an existing product and populates the form.
    *
    * @param product Product to select.
    */
   selectProduct(product: Product): void {
     this.selectedProduct.set(product);
+    this.manualUnitRealCost.set(product.unitRealCost);
     this.acquisitionForm.patchValue({
       productSearch: product,
       realCost: product.realCost,
@@ -518,6 +648,7 @@ export class AcquisitionFormComponent {
       unitOfMeasures: [],
       packSize: null
     });
+    this.syncRealCostWithBranches(this.branchAssignmentsTotal());
     this.syncModeState();
   }
 
@@ -526,6 +657,7 @@ export class AcquisitionFormComponent {
    */
   selectNewProductOption(): void {
     this.selectedProduct.set(null);
+    this.manualUnitRealCost.set(null);
     this.acquisitionForm.patchValue({
       realCost: 0,
       unitPublicCost: 0,
@@ -596,7 +728,8 @@ export class AcquisitionFormComponent {
       invoiceNumber: value('invoiceNumber'),
       observations: value('observations'),
       newProductDescription: value('newProductDescription'),
-      newProductStock: value('newProductStock')
+      newProductStock: value('newProductStock'),
+      branches: affectsInventory ? [...this.branchAssignments()] : []
     };
   }
 
@@ -655,6 +788,8 @@ export class AcquisitionFormComponent {
     this.selectedProduct.set(null);
     this.selectedNewProductUnitOids.set([]);
     this.selectedAcquisitionUnitOid.set(null);
+    this.manualUnitRealCost.set(null);
+    this.branchAssignments.set([]);
     this.syncModeState();
   }
 

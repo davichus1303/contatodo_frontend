@@ -1,4 +1,4 @@
-import { Product } from '@core/domain/models/product.model';
+import { Product, ProductBranch } from '@core/domain/models/product.model';
 
 /**
  * View model emitted by {@link AcquisitionFormComponent} when the user saves.
@@ -29,4 +29,6 @@ export interface AcquisitionFormModel {
   readonly observations: string | null;
   readonly newProductDescription: string | null;
   readonly newProductStock: number | null;
+  /** Branch distribution of the acquired quantity, empty when the section does not apply. */
+  readonly branches: readonly ProductBranch[];
 }

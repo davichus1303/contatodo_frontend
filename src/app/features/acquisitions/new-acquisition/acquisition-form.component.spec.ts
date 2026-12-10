@@ -1,13 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
 import { AcquisitionFormComponent } from './acquisition-form.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { AcquisitionFormModel } from './acquisition-form.model';
 import { Product } from '@core/domain/models/product.model';
 import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { Branch } from '@core/domain/models/branch.model';
 
 /**
  * Regression coverage for the product autocomplete in the acquisition form.
@@ -77,6 +80,12 @@ describe('AcquisitionFormComponent', () => {
     { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
     { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
     { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true }
+  ];
+
+  const sampleBranches: Branch[] = [
+    { id: 'branch-1', name: 'Centro', isActive: true, isDelete: false },
+    { id: 'branch-2', name: 'Norte', isActive: true, isDelete: false },
+    { id: 'branch-3', name: 'Sur', isActive: false, isDelete: false }
   ];
 
   const sampleAcquisitionTypes: AcquisitionType[] = [
@@ -360,5 +369,186 @@ describe('AcquisitionFormComponent', () => {
     component.acquisitionForm.get('unitOfMeasure')?.setValue('uom-kg');
 
     expect(component.canSaveAcquisition()).toBeTrue();
+  });
+
+  describe('branch assignments', () => {
+    /**
+     * Prepares a valid inventory acquisition of 5 units with branches loaded.
+     */
+    function setupInventoryFormWithBranches(branches: Branch[]): void {
+      fixture.componentRef.setInput('branches', branches);
+      fixture.detectChanges();
+      selectInventoryType();
+      component.selectProduct(sampleProducts[0]);
+      component.acquisitionForm.get('quantity')?.setValue(5);
+      fixture.detectChanges();
+    }
+
+    /**
+     * Returns the shared branch assignment child component.
+     *
+     * @returns Rendered branch assignment component instance.
+     */
+    function branchComponent(): BranchAssignmentComponent {
+      return fixture.debugElement
+        .query(By.directive(BranchAssignmentComponent))
+        .componentInstance as BranchAssignmentComponent;
+    }
+
+    function assignBranch(branchOid: string, quantity: number): void {
+      const child = branchComponent();
+      child.onBranchSelected(branchOid);
+      child.onBranchQuantityInput({ target: { value: String(quantity) } } as unknown as Event);
+      child.addBranchAssignment();
+      fixture.detectChanges();
+    }
+
+    it('should hide the branch section when no branches are loaded', () => {
+      selectInventoryType();
+      component.selectProduct(sampleProducts[0]);
+      fixture.detectChanges();
+
+      expect(component.showBranchSection()).toBeFalse();
+      expect(component.branchAssignmentsValid()).toBeTrue();
+    });
+
+    it('should hide the branch section for non-inventory acquisitions', () => {
+      fixture.componentRef.setInput('branches', sampleBranches);
+      fixture.detectChanges();
+      component.acquisitionForm.get('acquisitionTypeOid')?.setValue('gasto');
+      component.onAcquisitionTypeChange();
+      fixture.detectChanges();
+
+      expect(component.showBranchSection()).toBeFalse();
+      expect(component.branchAssignmentsValid()).toBeTrue();
+    });
+
+    it('should offer only active branches that are not yet assigned', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+
+      expect(branchComponent().selectableBranches().map(branch => branch.id)).toEqual(['branch-1', 'branch-2']);
+
+      assignBranch('branch-1', 5);
+
+      expect(branchComponent().selectableBranches().map(branch => branch.id)).toEqual(['branch-2']);
+    });
+
+    it('should require at least one branch assignment when branches exist', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+
+      expect(component.canSaveAcquisition()).toBeFalse();
+
+      assignBranch('branch-1', 5);
+
+      expect(component.canSaveAcquisition()).toBeTrue();
+    });
+
+    it('should derive the acquired quantity from the branch total', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+
+      assignBranch('branch-1', 3);
+      expect(component.acquisitionForm.get('quantity')?.value).toBe(3);
+
+      assignBranch('branch-2', 2);
+      expect(component.acquisitionForm.get('quantity')?.value).toBe(5);
+
+      branchComponent().onAssignmentQuantityChanged('branch-2', { target: { value: '4' } } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(component.acquisitionForm.get('quantity')?.value).toBe(7);
+      expect(component.canSaveAcquisition()).toBeTrue();
+    });
+
+    it('should derive the initial stock from the branch total for new products', () => {
+      fixture.componentRef.setInput('branches', sampleBranches);
+      fixture.detectChanges();
+      selectInventoryType();
+      component.acquisitionForm.get('productSearch')?.setValue('Producto nuevo');
+      fixture.detectChanges();
+
+      assignBranch('branch-1', 4);
+      assignBranch('branch-2', 3);
+
+      expect(component.acquisitionForm.get('newProductStock')?.value).toBe(7);
+      expect(component.acquisitionForm.get('quantity')?.value).toBe(1);
+    });
+
+    it('should default the real cost from the unit real cost and branch total', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+
+      expect(component.isUnitRealCostEditable()).toBeTrue();
+      expect(component.manualUnitRealCost()).toBe(8);
+
+      assignBranch('branch-1', 3);
+      expect(component.acquisitionForm.get('realCost')?.value).toBe(24);
+
+      assignBranch('branch-2', 2);
+      expect(component.acquisitionForm.get('realCost')?.value).toBe(40);
+    });
+
+    it('should recompute the real cost when the unit real cost is edited', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+      assignBranch('branch-1', 3);
+      assignBranch('branch-2', 2);
+
+      component.onUnitRealCostInput({ target: { value: '10' } } as unknown as Event);
+
+      expect(component.acquisitionForm.get('realCost')?.value).toBe(50);
+    });
+
+    it('should multiply the pack size into the real cost default for pack acquisitions', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+      component.selectProduct(sampleProducts[2]);
+      fixture.detectChanges();
+
+      assignBranch('branch-1', 2);
+
+      expect(component.manualUnitRealCost()).toBe(2);
+      expect(component.acquisitionForm.get('realCost')?.value).toBe(48);
+    });
+
+    it('should keep the unit real cost read-only for new products', () => {
+      fixture.componentRef.setInput('branches', sampleBranches);
+      fixture.detectChanges();
+      selectInventoryType();
+      component.acquisitionForm.get('productSearch')?.setValue('Producto nuevo');
+      fixture.detectChanges();
+
+      expect(component.isUnitRealCostEditable()).toBeFalse();
+      expect(component.manualUnitRealCost()).toBeNull();
+    });
+
+    it('should emit the branch assignments in the save model', () => {
+      setupInventoryFormWithBranches(sampleBranches);
+      assignBranch('branch-1', 3);
+      assignBranch('branch-2', 2);
+
+      let emitted: AcquisitionFormModel | undefined;
+      component.save.subscribe(model => (emitted = model));
+      component.onSave();
+
+      expect(emitted?.branches).toEqual([
+        { branchOid: 'branch-1', branchName: 'Centro', quantity: 3 },
+        { branchOid: 'branch-2', branchName: 'Norte', quantity: 2 }
+      ]);
+      expect(emitted?.quantity).toBe(5);
+    });
+
+    it('should not emit branch assignments for non-inventory acquisitions', () => {
+      fixture.componentRef.setInput('branches', sampleBranches);
+      fixture.detectChanges();
+      component.acquisitionForm.get('acquisitionTypeOid')?.setValue('gasto');
+      component.onAcquisitionTypeChange();
+      component.branchAssignments.set([{ branchOid: 'branch-1', branchName: 'Centro', quantity: 5 }]);
+      component.acquisitionForm.patchValue({ productSearch: 'Renta', realCost: 100 });
+      component.acquisitionForm.get('unitOfMeasure')?.setValue('uom-kg');
+      fixture.detectChanges();
+
+      let emitted: AcquisitionFormModel | undefined;
+      component.save.subscribe(model => (emitted = model));
+      component.onSave();
+
+      expect(emitted?.branches).toEqual([]);
+    });
   });
 });

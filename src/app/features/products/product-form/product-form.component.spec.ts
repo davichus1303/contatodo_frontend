@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { By } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ProductFormComponent } from './product-form.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { Product } from '@core/domain/models/product.model';
@@ -89,6 +91,31 @@ describe('ProductFormComponent', () => {
     component.isEdit = isEdit;
     component.companyOid = 'company-1';
     component.availableBranches = availableBranches;
+    fixture.detectChanges();
+  }
+
+  /**
+   * Returns the shared branch assignment child component.
+   *
+   * @returns Rendered branch assignment component instance.
+   */
+  function branchComponent(): BranchAssignmentComponent {
+    return fixture.debugElement
+      .query(By.directive(BranchAssignmentComponent))
+      .componentInstance as BranchAssignmentComponent;
+  }
+
+  /**
+   * Assigns a branch quantity through the shared child component.
+   *
+   * @param branchOid Branch to assign.
+   * @param quantity Quantity to assign.
+   */
+  function assignBranch(branchOid: string, quantity: number): void {
+    const child = branchComponent();
+    child.onBranchSelected(branchOid);
+    child.onBranchQuantityInput({ target: { value: String(quantity) } } as unknown as Event);
+    child.addBranchAssignment();
     fixture.detectChanges();
   }
 
@@ -243,16 +270,12 @@ describe('ProductFormComponent', () => {
   it('should assign a branch quantity and derive the total stock', () => {
     createForm(null, false, branches);
 
-    component.onBranchSelected('b1');
-    component.onBranchQuantityInput({ target: { value: '450' } } as unknown as Event);
-    component.addBranchAssignment();
-    component.onBranchSelected('b2');
-    component.onBranchQuantityInput({ target: { value: '50' } } as unknown as Event);
-    component.addBranchAssignment();
+    assignBranch('b1', 450);
+    assignBranch('b2', 50);
 
     expect(component.branchAssignments().map((branch) => branch.quantity)).toEqual([450, 50]);
     expect(component.form()?.value.stock).toBe(500);
-    expect(component.selectableBranches().length).toBe(0);
+    expect(branchComponent().selectableBranches().length).toBe(0);
   });
 
   it('should emit the branch assignments on submit', () => {
@@ -266,9 +289,7 @@ describe('ProductFormComponent', () => {
       unitRealCost: 2,
       unitPublicCost: 6
     });
-    component.onBranchSelected('b1');
-    component.onBranchQuantityInput({ target: { value: '450' } } as unknown as Event);
-    component.addBranchAssignment();
+    assignBranch('b1', 450);
 
     let emitted: ProductFormPayload | undefined;
     component.formSubmit.subscribe((payload) => (emitted = payload));
@@ -289,7 +310,8 @@ describe('ProductFormComponent', () => {
       branches
     );
 
-    component.removeBranchAssignment('b1');
+    branchComponent().removeBranchAssignment('b1');
+    fixture.detectChanges();
 
     let emitted: ProductFormPayload | undefined;
     component.formSubmit.subscribe((payload) => (emitted = payload));
