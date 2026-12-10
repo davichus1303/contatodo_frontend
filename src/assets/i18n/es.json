@@ -218,13 +218,6 @@
       "PACK_SIZE": "Unidades base por paquete",
       "PACK_SIZE_HINT": "Cantidad de unidades base que contiene un paquete",
       "PACK_SIZE_INVALID": "El tamaño del paquete debe ser un entero mayor que cero",
-      "BRANCHES": "Sucursales",
-      "SELECT_BRANCH": "Selecciona una sucursal",
-      "BRANCH_QUANTITY": "Cantidad",
-      "ADD_BRANCH": "Agregar",
-      "REMOVE_BRANCH": "Quitar sucursal",
-      "BRANCH_TABLE_NAME": "Sucursal",
-      "BRANCH_TABLE_QUANTITY": "Cantidad",
       "STOCK_BRANCH_HINT": "El stock se calcula como la suma de las cantidades por sucursal",
       "ACTIVE": "Activo",
       "CANCEL": "Cancelar",
@@ -297,6 +290,7 @@
       "SUPPLIER": "Proveedor (opcional)",
       "INVOICE_NUMBER": "Número de Factura (opcional)",
       "OBSERVATIONS": "Observaciones",
+      "BRANCH_SUM_HINT": "La cantidad se calcula como la suma de las cantidades por sucursal",
       "CANCEL": "Cancelar",
       "SAVE": "Guardar Adquisición"
     },
@@ -308,6 +302,7 @@
       "ERROR_LOADING_ACQUISITIONS": "Error cargando adquisiciones",
       "ERROR_LOADING_PRODUCTS": "Error cargando productos",
       "ERROR_LOADING_UNITS": "Error cargando unidades de medida",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
       "ACQUISITION_REGISTERED_SUCCESSFULLY": "Adquisición registrada exitosamente",
       "ERROR_REGISTERING_ACQUISITION": "Error registrando adquisición"
@@ -670,6 +665,15 @@
     "CONFIRM_DEACTIVATE_TITLE": "Desactivar unidad de medida",
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la unidad de medida seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la unidad de medida seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
+  "BRANCH_ASSIGNMENT": {
+    "TITLE": "Sucursales",
+    "SELECT_BRANCH": "Selecciona una sucursal",
+    "QUANTITY": "Cantidad",
+    "ADD": "Agregar",
+    "REMOVE": "Quitar sucursal",
+    "TABLE_NAME": "Sucursal",
+    "TABLE_QUANTITY": "Cantidad"
   },
   "BRANCH_CATALOG": {
     "TITLE": "Sucursales",

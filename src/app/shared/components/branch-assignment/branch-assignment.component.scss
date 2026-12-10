@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.branch-assignment-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.branch-assignment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.branch-select,
+.branch-quantity,
+.add-branch-button {
+  flex: 1 1 100%;
+}
+
+.add-branch-button {
+  min-height: 56px;
+}
+
+.branch-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.branches-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.branches-table th,
+.branches-table td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #e0e0e0;
+  text-align: left;
+}
+
+.branches-table th {
+  color: #5f6368;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.assignment-quantity {
+  width: 100%;
+  max-width: 140px;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #bdbdbd;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.branch-actions-header,
+.branch-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .branch-select {
+    flex: 1 1 240px;
+  }
+
+  .branch-quantity {
+    flex: 0 1 160px;
+  }
+
+  .add-branch-button {
+    flex: 0 0 auto;
+    width: auto;
+  }
+}

@@ -13,10 +13,12 @@ import { ProductsService } from '@core/application/products/products.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { AcquisitionTypeService } from '@core/application/acquisition-types/acquisition-type.service';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { toCreateAcquisitionRequest } from '@core/application/acquisitions/create-acquisition.mapper';
 import { Product } from '@core/domain/models/product.model';
 import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { ACQUISITIONS_CONSTANTS } from '@shared/constants/acquisitions.constants';
 import { I18nService } from '@core/i18n/i18n.service';
@@ -50,6 +52,7 @@ export class NewAcquisitionComponent {
   private readonly productsService = inject(ProductsService);
   private readonly acquisitionTypeService = inject(AcquisitionTypeService);
   private readonly unitOfMeasureCatalog = inject(UnitOfMeasureCatalogService);
+  private readonly branchesService = inject(BranchesService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly router = inject(Router);
@@ -63,6 +66,7 @@ export class NewAcquisitionComponent {
   readonly acquisitionTypes = signal<AcquisitionType[]>([]);
   readonly products = signal<Product[]>([]);
   readonly units = signal<UnitOfMeasure[]>([]);
+  readonly branches = signal<Branch[]>([]);
   /** True while an acquisition is being submitted. */
   readonly isSaving = signal<boolean>(false);
 
@@ -78,6 +82,7 @@ export class NewAcquisitionComponent {
     this.loadAcquisitionTypes();
     this.loadProducts();
     this.loadUnits();
+    this.loadBranches();
   }
 
   /**
@@ -129,6 +134,26 @@ export class NewAcquisitionComponent {
         error: () => {
           this.units.set([]);
           this.notifications.error(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_UNITS);
+        }
+      });
+  }
+
+  /**
+   * Loads the non-deleted branches used by the branch assignment table.
+   *
+   * <p>When the catalog cannot be loaded the form simply hides the section:
+   * branch assignments are optional for acquisitions.</p>
+   */
+  private loadBranches(): void {
+    this.branchesService.getBranches(this.companyOid)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: ApiResponse<Branch[]>) => {
+          this.branches.set(response.data ?? []);
+        },
+        error: () => {
+          this.branches.set([]);
+          this.notifications.error(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_BRANCHES);
         }
       });
   }

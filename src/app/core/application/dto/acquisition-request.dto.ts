@@ -1,3 +1,5 @@
+import { ProductBranchRequest } from './product-request.dto';
+
 /**
  * Request DTO for creating an acquisition.
  */
@@ -21,4 +23,6 @@ export interface CreateAcquisitionRequest {
   invoiceNumber?: string;
   observations?: string;
   companyOid?: string;
+  /** Branch distribution of the acquired quantity; only for inventory-affecting acquisitions. */
+  branches?: ProductBranchRequest[];
 }

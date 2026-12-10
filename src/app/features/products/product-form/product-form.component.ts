@@ -6,8 +6,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
 import { Product, ProductBranch } from '@core/domain/models/product.model';
 import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '@core/domain/models/product.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
@@ -15,6 +13,7 @@ import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { UnitOfMeasureSelectComponent } from '@shared/components/unit-of-measure-select/unit-of-measure-select.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { I18nService } from '@core/i18n/i18n.service';
 
 @Component({
@@ -27,9 +26,8 @@ import { I18nService } from '@core/i18n/i18n.service';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatIconModule,
-    MatSelectModule,
-    UnitOfMeasureSelectComponent
+    UnitOfMeasureSelectComponent,
+    BranchAssignmentComponent
   ],
   templateUrl: './product-form.component.html',
   styleUrls: ['./product-form.component.scss'],
@@ -46,8 +44,6 @@ export class ProductFormComponent implements OnInit, OnChanges {
   readonly units = signal<readonly UnitOfMeasure[]>([]);
   readonly selectedUnitOids = signal<readonly string[]>([]);
   readonly branchAssignments = signal<readonly ProductBranch[]>([]);
-  readonly selectedBranchOid = signal<string | null>(null);
-  readonly branchQuantity = signal<number | null>(null);
   readonly hasBranchAssignments = computed(() => this.branchAssignments().length > 0);
   private readonly hadInitialBranchAssignments = signal<boolean>(false);
 
@@ -72,27 +68,6 @@ export class ProductFormComponent implements OnInit, OnChanges {
   @Input() set availableBranches(branches: readonly Branch[] | null | undefined) {
     this.branchCatalog.set(branches ?? []);
   }
-
-  /**
-   * Branches that can still be assigned to the product.
-   *
-   * <p>A branch already present in the table is removed from the selector so
-   * the same branch cannot be assigned twice.</p>
-   */
-  readonly selectableBranches = computed(() => {
-    const assigned = new Set(this.branchAssignments().map((branch) => branch.branchOid));
-    return this.branchCatalog().filter((branch) => !assigned.has(branch.id));
-  });
-
-  readonly canAddBranch = computed(() => {
-    const quantity = this.branchQuantity();
-    return (
-      this.selectedBranchOid() !== null &&
-      quantity !== null &&
-      Number.isInteger(quantity) &&
-      quantity >= 0
-    );
-  });
 
   /**
    * Whether there are branches available.
@@ -209,83 +184,19 @@ export class ProductFormComponent implements OnInit, OnChanges {
         quantity: branch.quantity
       }))
     );
-    this.selectedBranchOid.set(null);
-    this.branchQuantity.set(null);
   }
 
   /**
-   * Selects the branch whose quantity is about to be assigned.
+   * Applies the assignments emitted by the shared branch table.
    *
-   * @param branchOid Selected branch identifier, or null to clear it.
-   */
-  onBranchSelected(branchOid: string | null): void {
-    this.selectedBranchOid.set(branchOid);
-    this.branchQuantity.set(null);
-  }
-
-  /**
-   * Reads the quantity typed for the selected branch.
+   * <p>The total stock stays derived from the table whenever the shared
+   * component reports a change, so the stock control never drifts from the
+   * branch breakdown.</p>
    *
-   * @param event Input event of the quantity field.
+   * @param assignments Branch assignments produced by the shared component.
    */
-  onBranchQuantityInput(event: Event): void {
-    const value = (event.target as HTMLInputElement).value.trim();
-    this.branchQuantity.set(value === '' ? null : Number(value));
-  }
-
-  /**
-   * Adds the selected branch with its quantity to the assignment table.
-   */
-  addBranchAssignment(): void {
-    const branchOid = this.selectedBranchOid();
-    const quantity = this.branchQuantity();
-    if (branchOid === null || quantity === null || !this.canAddBranch()) {
-      return;
-    }
-
-    const branch = this.branchCatalog().find((current) => current.id === branchOid);
-    if (!branch || this.branchAssignments().some((assignment) => assignment.branchOid === branchOid)) {
-      return;
-    }
-
-    this.branchAssignments.update((assignments) => [
-      ...assignments,
-      { branchOid: branch.id, branchName: branch.name, quantity }
-    ]);
-    this.onBranchSelected(null);
-    this.syncStockWithAssignments();
-  }
-
-  /**
-   * Updates the quantity of a branch already shown in the table.
-   *
-   * @param branchOid Branch whose quantity changed.
-   * @param event Input event of the table quantity field.
-   */
-  onAssignmentQuantityChanged(branchOid: string, event: Event): void {
-    const rawQuantity = (event.target as HTMLInputElement).value.trim();
-    const quantity = Number(rawQuantity);
-    if (rawQuantity === '' || !Number.isInteger(quantity) || quantity < 0) {
-      return;
-    }
-
-    this.branchAssignments.update((assignments) =>
-      assignments.map((assignment) =>
-        assignment.branchOid === branchOid ? { ...assignment, quantity } : assignment
-      )
-    );
-    this.syncStockWithAssignments();
-  }
-
-  /**
-   * Removes a branch assignment from the table.
-   *
-   * @param branchOid Branch to remove.
-   */
-  removeBranchAssignment(branchOid: string): void {
-    this.branchAssignments.update((assignments) =>
-      assignments.filter((assignment) => assignment.branchOid !== branchOid)
-    );
+  onBranchAssignmentsChange(assignments: readonly ProductBranch[]): void {
+    this.branchAssignments.set(assignments);
     this.syncStockWithAssignments();
   }
 

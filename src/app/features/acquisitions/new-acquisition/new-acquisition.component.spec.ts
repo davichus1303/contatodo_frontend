@@ -9,6 +9,7 @@ import { ProductsService } from '@core/application/products/products.service';
 import { AcquisitionTypeService } from '@core/application/acquisition-types/acquisition-type.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { Acquisition } from '@core/domain/models/acquisition.model';
@@ -43,7 +44,8 @@ const formModel = {
   invoiceNumber: null,
   observations: null,
   newProductDescription: null,
-  newProductStock: null
+  newProductStock: null,
+  branches: []
 };
 
 describe('NewAcquisitionComponent', () => {
@@ -101,6 +103,14 @@ describe('NewAcquisitionComponent', () => {
             getActiveUnits: jasmine
               .createSpy('getActiveUnits')
               .and.returnValue(of([]))
+          }
+        },
+        {
+          provide: BranchesService,
+          useValue: {
+            getBranches: jasmine
+              .createSpy('getBranches')
+              .and.returnValue(of({ status: 200, message: 'OK', data: [] }))
           }
         },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
