@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { provideHttpClientTesting, HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
@@ -10,12 +10,15 @@ import { SalesHistoryComponent } from './sales-history.component';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
+import { SalePage } from '@core/application/dto/sale-page.dto';
 import { Company } from '@core/domain/models/company.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
+import { SALES_HISTORY_CONSTANTS } from './sales-history.constants';
 
 /**
  * Regression coverage for the sales history loading flow, the reduced card
- * fields and the root-only company selector.
+ * fields, the root-only company selector and the server-side pagination and
+ * product search.
  *
  * A root session carries no company claim, so it must pick a company before
  * the history can be queried: the backend rejects an unscoped read. Every
@@ -130,14 +133,30 @@ describe('SalesHistoryComponent', () => {
     fixture.detectChanges();
   }
 
-  function flushSales(data: Sale[], summary: SaleHistorySummary = sampleSummary): void {
-    const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+  function toPage(data: Sale[], overrides: Partial<SalePage> = {}): SalePage {
+    return {
+      content: data,
+      size: 10,
+      hasNext: false,
+      hasPrevious: false,
+      nextCursor: null,
+      previousCursor: null,
+      ...overrides
+    };
+  }
+
+  function flushSales(
+    data: Sale[],
+    summary: SaleHistorySummary = sampleSummary,
+    page: SalePage = toPage(data)
+  ): void {
+    const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
     expect(request.request.method).toEqual('GET');
     request.flush({
       status: 200,
       message: 'OK',
-      data
-    } satisfies ApiResponse<Sale[]>);
+      data: page
+    } satisfies ApiResponse<SalePage>);
 
     const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
     expect(summaryRequest.request.method).toEqual('GET');
@@ -148,6 +167,24 @@ describe('SalesHistoryComponent', () => {
     } satisfies ApiResponse<SaleHistorySummary>);
 
     fixture.detectChanges();
+  }
+
+  function flushSummary(summary: SaleHistorySummary = sampleSummary): void {
+    const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+    expect(summaryRequest.request.method).toEqual('GET');
+    summaryRequest.flush({
+      status: 200,
+      message: 'OK',
+      data: summary
+    } satisfies ApiResponse<SaleHistorySummary>);
+
+    fixture.detectChanges();
+  }
+
+  function flushPage(request: TestRequest, page: SalePage): void {
+    expect(request.request.method).toEqual('GET');
+    request.flush({ status: 200, message: 'OK', data: page } satisfies ApiResponse<SalePage>);
+    flushSummary();
   }
 
   function flushCompanies(data: Company[]): void {
@@ -162,13 +199,16 @@ describe('SalesHistoryComponent', () => {
       expect(component).toBeTruthy();
     });
 
-    it('should request sales by date range on init without the company scope', () => {
+    it('should request the first sales page on init without the company scope', () => {
       createComponent();
 
-      const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
       expect(request.request.method).toEqual('GET');
       expect(request.request.urlWithParams).toMatch(/startDate=\d{4}-\d{2}-\d{2}/);
       expect(request.request.urlWithParams).toMatch(/endDate=\d{4}-\d{2}-\d{2}/);
+      expect(request.request.params.get('size')).toBe('10');
+      expect(request.request.params.get('direction')).toBe('next');
+      expect(request.request.params.has('cursor')).toBeFalse();
       expect(request.request.params.has('companyOid')).toBeFalse();
       expect(httpTesting.match((req) => req.url.endsWith('/companies/active')).length).toBe(0);
     });
@@ -186,7 +226,6 @@ describe('SalesHistoryComponent', () => {
       flushSales(sampleSales);
 
       expect(component.sales().length).toBe(2);
-      expect(component.filteredSales().length).toBe(2);
 
       const cards = Array.from(fixture.nativeElement.querySelectorAll('.sale-card')) as HTMLElement[];
       expect(cards.length).toBe(2);
@@ -228,7 +267,7 @@ describe('SalesHistoryComponent', () => {
     it('should request the summary for the same date range as the sales', () => {
       createComponent();
 
-      const salesRequest = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+      const salesRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
       const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
 
       expect(summaryRequest.request.params.get('startDate')).toBe(
@@ -249,20 +288,138 @@ describe('SalesHistoryComponent', () => {
       createComponent();
       flushSales([]);
 
-      expect(component.filteredSales().length).toBe(0);
+      expect(component.sales().length).toBe(0);
+      expect(component.hasNext()).toBeFalse();
       expect(fixture.nativeElement.querySelector('.empty-state')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.sales-grid')).toBeFalsy();
     });
 
-    it('should filter sales matching a product name inside the sale', () => {
+    it('should render the pagination bar when the page has a next cursor', () => {
       createComponent();
-      flushSales(sampleSales);
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-1' })
+      );
 
-      component.searchControl.get('search')?.setValue('ceviche');
-      fixture.detectChanges();
+      expect(component.hasNext()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.pagination-bar')).toBeTruthy();
+    });
 
-      const visibleIds = component.filteredSales().map((sale: Sale) => sale.id);
-      expect(visibleIds).toEqual(['sale-1']);
+    it('should send the product name to the backend and reset to the first page', fakeAsync(() => {
+      createComponent();
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-1' })
+      );
+
+      component.goToNextPage();
+      const nextRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(nextRequest.request.params.get('cursor')).toBe('cursor-1');
+      flushPage(
+        nextRequest,
+        toPage(sampleSales.slice(0, 1), { hasNext: true, nextCursor: 'cursor-2' })
+      );
+
+      component.searchControl.get('search')?.setValue('  ceviche  ');
+      tick(SALES_HISTORY_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(request.request.params.get('productName')).toBe('ceviche');
+      expect(request.request.params.has('cursor')).toBeFalse();
+      expect(request.request.params.get('direction')).toBe('next');
+      expect(request.request.params.get('sortBy')).toBe('date');
+      expect(request.request.params.get('sortDirection')).toBe('desc');
+
+      flushPage(request, toPage(sampleSales.slice(0, 1)));
+
+      expect(component.sales().length).toBe(1);
+      expect(component.sales()[0].id).toBe('sale-1');
+      flush();
+    }));
+
+    it('should send the next cursor and direction when moving forward', () => {
+      createComponent();
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-1' })
+      );
+
+      component.goToNextPage();
+
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(request.request.params.get('cursor')).toBe('cursor-1');
+      expect(request.request.params.get('direction')).toBe('next');
+
+      flushPage(request, toPage(sampleSales.slice(1)));
+
+      expect(component.hasNext()).toBeFalse();
+    });
+
+    it('should send the previous cursor and direction when moving backward', () => {
+      createComponent();
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasPrevious: true, previousCursor: 'cursor-0' })
+      );
+
+      component.goToPreviousPage();
+
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(request.request.params.get('cursor')).toBe('cursor-0');
+      expect(request.request.params.get('direction')).toBe('previous');
+
+      flushPage(request, toPage(sampleSales));
+
+      expect(component.sales().length).toBe(2);
+    });
+
+    it('should restart from the first page when the page size changes', () => {
+      createComponent();
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-1' })
+      );
+
+      component.goToNextPage();
+      const nextRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      flushPage(nextRequest, toPage(sampleSales.slice(1), { hasNext: true, nextCursor: 'cursor-2' }));
+
+      component.onPageSizeChange(5);
+
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(request.request.params.get('size')).toBe('5');
+      expect(request.request.params.has('cursor')).toBeFalse();
+      expect(request.request.params.get('direction')).toBe('next');
+
+      flushPage(request, toPage(sampleSales.slice(0, 1), { size: 5 }));
+
+      expect(component.pageSize()).toBe(5);
+    });
+
+    it('should reset to the first page when the search button is clicked', () => {
+      createComponent();
+      flushSales(
+        sampleSales,
+        sampleSummary,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-1' })
+      );
+
+      component.goToNextPage();
+      const nextRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      flushPage(nextRequest, toPage(sampleSales.slice(1), { hasNext: true, nextCursor: 'cursor-2' }));
+
+      component.onSearch();
+
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(request.request.params.has('cursor')).toBeFalse();
+      expect(request.request.params.get('direction')).toBe('next');
+
+      flushPage(request, toPage(sampleSales));
     });
 
     it('should open the detail dialog for a sale', () => {
@@ -293,7 +450,7 @@ describe('SalesHistoryComponent', () => {
         data: sampleCompanies
       } satisfies ApiResponse<Company[]>);
 
-      expect(httpTesting.match((req) => req.url.includes('/date-range')).length).toBe(0);
+      expect(httpTesting.match((req) => req.url.includes('/date-range/page')).length).toBe(0);
       expect(component.companyOid()).toBeNull();
       expect(fixture.nativeElement.querySelector('.company-selector')).not.toBeNull();
     });
@@ -323,8 +480,9 @@ describe('SalesHistoryComponent', () => {
       component.onCompanySelected('company-2');
       fixture.detectChanges();
 
-      const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
       expect(request.request.params.get('companyOid')).toBe('company-2');
+      expect(request.request.params.get('direction')).toBe('next');
 
       const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
       expect(summaryRequest.request.params.get('companyOid')).toBe('company-2');
@@ -336,7 +494,7 @@ describe('SalesHistoryComponent', () => {
 
       flushCompanies(sampleCompanies);
 
-      const request = httpTesting.expectOne((req) => req.url.includes('/date-range'));
+      const request = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
       expect(request.request.params.get('companyOid')).toBe('company-1');
 
       const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));

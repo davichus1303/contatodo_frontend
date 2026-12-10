@@ -47,12 +47,35 @@
 
   <div class="totals-container">
     <div class="total-investment">
-      <strong>{{ i18nService.translate('ACQUISITIONS.TOTAL_INVESTMENT') }}:</strong> {{ formatCurrency(totalInvestment()) }}
+      <strong>{{ i18nService.translate('ACQUISITIONS.TOTAL_INVESTMENT') }}:</strong> {{ formatCurrency(summary().totalInvestment) }}
     </div>
     <div class="total-expenses">
-      <strong>{{ i18nService.translate('ACQUISITIONS.TOTAL_EXPENSES') }}:</strong> {{ formatCurrency(totalExpenses()) }}
+      <strong>{{ i18nService.translate('ACQUISITIONS.TOTAL_EXPENSES') }}:</strong> {{ formatCurrency(summary().totalExpenses) }}
     </div>
   </div>
+
+  @if (!isLoading() && acquisitions().length > 0) {
+    <div class="pagination-bar">
+      <mat-form-field appearance="outline" class="page-size-field">
+        <mat-label>{{ i18nService.translate('GENERAL.ITEMS_PER_PAGE_GENERIC') }}</mat-label>
+        <mat-select [value]="pageSize()" (selectionChange)="onPageSizeChange($event.value)">
+          @for (size of pageSizeOptions; track size) {
+            <mat-option [value]="size">{{ size }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <div class="pagination-actions">
+        <button mat-stroked-button type="button" [disabled]="!hasPrevious()" (click)="goToPreviousPage()">
+          <mat-icon>chevron_left</mat-icon>
+          <span>{{ i18nService.translate('GENERAL.PREVIOUS_PAGE') }}</span>
+        </button>
+        <button mat-stroked-button type="button" [disabled]="!hasNext()" (click)="goToNextPage()">
+          <span>{{ i18nService.translate('GENERAL.NEXT_PAGE') }}</span>
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+  }
 
   @if (isLoading()) {
     <div class="loading-state">

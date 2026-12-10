@@ -1,6 +1,8 @@
 import { DomainError, domainError } from '../../domain/errors/domain-error';
 import { createProduct, Product } from '../../domain/models/product.model';
 import { err, ok, Result } from '../../domain/result';
+import { isRecord } from '../../domain/validation/primitive.rules';
+import { ProductPage } from '../dto/product-page.dto';
 
 /**
  * Maps a raw products collection payload to validated domain products.
@@ -39,4 +41,49 @@ export function mapProducts(raw: unknown): Result<Product[], readonly DomainErro
   }
 
   return ok(products);
+}
+
+/**
+ * Maps a raw paginated products payload to a validated {@link ProductPage}.
+ *
+ * The payload must be an object whose {@code content} is a valid products
+ * array and whose pagination counters are finite numbers. Every violation is
+ * accumulated before failing.
+ *
+ * @param raw Raw `data` payload of the paged endpoint.
+ * @returns Successful result with the page, or every violation found.
+ */
+export function mapProductPage(raw: unknown): Result<ProductPage, readonly DomainError[]> {
+  if (!isRecord(raw)) {
+    return err([domainError('page', 'Product page payload must be an object.')]);
+  }
+
+  const errors: DomainError[] = [];
+  const content = mapProducts(raw['content']);
+
+  if (!content.ok) {
+    errors.push(...content.error);
+  }
+
+  const counters: Record<string, number> = {};
+  for (const field of ['page', 'size', 'totalElements', 'totalPages'] as const) {
+    const value = raw[field];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      errors.push(domainError(field, `Product page ${field} must be a finite number.`));
+    } else {
+      counters[field] = value;
+    }
+  }
+
+  if (errors.length > 0 || !content.ok) {
+    return err(errors);
+  }
+
+  return ok({
+    content: content.value,
+    page: counters['page'],
+    size: counters['size'],
+    totalElements: counters['totalElements'],
+    totalPages: counters['totalPages']
+  });
 }

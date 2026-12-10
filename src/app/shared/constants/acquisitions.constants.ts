@@ -1,6 +1,8 @@
 /**
  * Constants for the Acquisitions module.
  */
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+
 export const ACQUISITIONS_CONSTANTS = {
   MESSAGES: {
     ERROR_LOADING_ACQUISITIONS: 'Error loading acquisitions',
@@ -24,6 +26,10 @@ export const ACQUISITIONS_CONSTANTS = {
   },
   AUTOCOMPLETE: {
     MAX_RESULTS: 1000
+  },
+  PAGINATION: {
+    DEFAULT_PAGE_SIZE: GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE,
+    PAGE_SIZE_OPTIONS: GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS
   },
   NUMBERS: {
     ZERO: 0,

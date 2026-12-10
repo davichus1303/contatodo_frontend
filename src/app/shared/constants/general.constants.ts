@@ -32,6 +32,15 @@ export const GENERAL_CONSTANTS = {
       END_DATE: 'endDate'
     }
   },
+  // Pagination defaults shared by list views
+  PAGINATION: {
+    PAGE_SIZE: 10,
+    PAGE_SIZE_OPTIONS: [5, 10, 20, 50]
+  },
+  // Search defaults shared by list views
+  SEARCH: {
+    DEBOUNCE_MS: 300
+  },
   // Strings
   EMPTY: '',
   // Permission flags a role can hold over a module

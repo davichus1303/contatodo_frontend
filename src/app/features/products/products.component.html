@@ -59,14 +59,21 @@
       <mat-icon>domain</mat-icon>
       <p>{{ i18nService.translate('PRODUCTS.SELECT_COMPANY_PROMPT') }}</p>
     </div>
-  } @else if (visibleProducts().length === 0) {
+  } @else if (totalElements() === 0) {
     <div class="empty-state">
       <mat-icon>inventory_2</mat-icon>
       <p>{{ i18nService.translate('PRODUCTS.EMPTY_STATE') }}</p>
     </div>
   } @else {
+    <mat-paginator
+      [length]="totalElements()"
+      [pageSize]="pageSize()"
+      [pageIndex]="pageIndex()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPage($event)"
+    ></mat-paginator>
     <div class="products-grid">
-      @for (product of visibleProducts(); track product.id) {
+      @for (product of products(); track product.id) {
         <mat-card class="product-card">
           <div class="product-image">
             @if (product.urlPhoto) {

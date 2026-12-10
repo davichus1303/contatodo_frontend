@@ -13,12 +13,15 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime } from 'rxjs';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { SalesService } from '@core/application/sales/sales.service';
+import { SalePage, SalePageQuery } from '@core/application/dto/sale-page.dto';
+import { CursorDirection } from '@core/application/dto/acquisition-page.dto';
 import { Company } from '@core/domain/models/company.model';
 import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
@@ -43,7 +46,8 @@ const EMPTY_SUMMARY: SaleHistorySummary = {
  *
  * <p>Lists the sales of the selected date range with only the product count,
  * final price, date and a details action. Cost and profit are never exposed in
- * the UI.</p>
+ * the UI. The product search, sorting and pagination are all resolved by the
+ * backend so only the visible page travels over the wire.</p>
  */
 @Component({
   selector: 'app-sales-history',
@@ -68,9 +72,13 @@ const EMPTY_SUMMARY: SaleHistorySummary = {
 })
 export class SalesHistoryComponent implements OnInit {
   readonly sales = signal<Sale[]>([]);
-  readonly filteredSales = signal<Sale[]>([]);
+  readonly hasNext = signal<boolean>(false);
+  readonly hasPrevious = signal<boolean>(false);
   readonly summary = signal<SaleHistorySummary>(EMPTY_SUMMARY);
+  readonly searchTerm = signal<string>('');
   readonly isLoading = signal<boolean>(false);
+  readonly pageSize = signal<number>(SALES_HISTORY_CONSTANTS.PAGINATION.DEFAULT_PAGE_SIZE);
+  readonly pageSizeOptions = SALES_HISTORY_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS;
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
 
@@ -97,6 +105,11 @@ export class SalesHistoryComponent implements OnInit {
    */
   readonly canSelectCompany = this.permissionService.isRoot();
 
+  private nextCursor: string | null = null;
+  private previousCursor: string | null = null;
+  private pendingCursor: string | null = null;
+  private pendingDirection: CursorDirection = 'next';
+
   constructor() {
     const today = new Date();
     this.dateRangeForm = this.fb.group({
@@ -115,7 +128,8 @@ export class SalesHistoryComponent implements OnInit {
    * <p>The history inherits the company picked on the sales page: when one is
    * available the sales load right away. Without an inherited company a root
    * session defers the load until a company is chosen in the selector; any
-   * other session relies on the company claim carried by its own token.</p>
+   * other session relies on the company claim carried by its own token. The
+   * product search is debounced and always restarts from the first page.</p>
    */
   ngOnInit(): void {
     this.companyOid.set(this.companySelection.companyOid());
@@ -129,9 +143,13 @@ export class SalesHistoryComponent implements OnInit {
     }
 
     this.searchControl.get('search')?.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(value => {
-        this.filterSales(value);
+      .pipe(
+        debounceTime(SALES_HISTORY_CONSTANTS.SEARCH.DEBOUNCE_MS),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((value: string | null) => {
+        this.searchTerm.set(value?.trim() ?? '');
+        this.reloadFromFirstPage();
       });
   }
 
@@ -157,14 +175,25 @@ export class SalesHistoryComponent implements OnInit {
   onCompanySelected(companyOid: string | null): void {
     this.companyOid.set(companyOid);
     this.companySelection.select(companyOid);
-    this.loadSales();
+    this.reloadFromFirstPage();
   }
 
   /**
-   * Loads sales for the selected date range.
+   * Loads the requested page of sales for the selected date range.
+   *
+   * <p>The product filter, sorting and pagination are all resolved server-side,
+   * so every page turn or search batch issues a new request. The summary is
+   * loaded for the full range, unaffected by the product filter.</p>
    */
   public loadSales(): void {
     if (this.dateRangeForm.invalid) {
+      return;
+    }
+
+    if (this.canSelectCompany && !this.companyOid()) {
+      this.sales.set([]);
+      this.hasNext.set(false);
+      this.hasPrevious.set(false);
       return;
     }
 
@@ -183,23 +212,88 @@ export class SalesHistoryComponent implements OnInit {
 
     this.loadSummary(formattedStartDate, formattedEndDate);
 
-    this.salesService
-      .getSalesByDateRange(
-        formattedStartDate,
-        formattedEndDate,
-        this.companyOid() ?? undefined
-      )
-      .subscribe({
-        next: (response: ApiResponse<Sale[]>) => {
-          this.sales.set(response.data || []);
-          this.filteredSales.set([...this.sales()]);
-          this.isLoading.set(false);
-        },
-        error: () => {
-          this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SALES'));
-          this.isLoading.set(false);
-        }
-      });
+    const term = this.searchTerm().trim();
+    const query: SalePageQuery = {
+      companyOid: this.companyOid() ?? undefined,
+      startDate: formattedStartDate,
+      endDate: formattedEndDate,
+      productName: term || undefined,
+      sortBy: 'date',
+      sortDirection: 'desc',
+      cursor: this.pendingCursor ?? undefined,
+      direction: this.pendingDirection,
+      size: this.pageSize()
+    };
+
+    this.salesService.getSalesHistoryPage(query).subscribe({
+      next: (response: ApiResponse<SalePage>) => {
+        const page = response.data;
+        this.sales.set(page?.content ?? []);
+        this.hasNext.set(page?.hasNext ?? false);
+        this.hasPrevious.set(page?.hasPrevious ?? false);
+        this.nextCursor = page?.nextCursor ?? null;
+        this.previousCursor = page?.previousCursor ?? null;
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.notifications.error(this.i18nService.translate('SALES_HISTORY.ERROR_LOADING_SALES'));
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  /**
+   * Moves the history to the page after the current one.
+   */
+  goToNextPage(): void {
+    if (!this.nextCursor) {
+      return;
+    }
+    this.pendingCursor = this.nextCursor;
+    this.pendingDirection = 'next';
+    this.loadSales();
+  }
+
+  /**
+   * Moves the history to the page before the current one.
+   */
+  goToPreviousPage(): void {
+    if (!this.previousCursor) {
+      return;
+    }
+    this.pendingCursor = this.previousCursor;
+    this.pendingDirection = 'previous';
+    this.loadSales();
+  }
+
+  /**
+   * Handles a page size change by restarting the navigation from the first page.
+   *
+   * @param size New page size.
+   */
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.reloadFromFirstPage();
+  }
+
+  /**
+   * Restarts the list from the first page after a filter changes.
+   */
+  private reloadFromFirstPage(): void {
+    this.resetNavigation();
+    this.loadSales();
+  }
+
+  /**
+   * Clears the cursor boundary so the next read starts from the first page.
+   */
+  private resetNavigation(): void {
+    this.pendingCursor = null;
+    this.pendingDirection = 'next';
+    this.nextCursor = null;
+    this.previousCursor = null;
+    this.hasNext.set(false);
+    this.hasPrevious.set(false);
   }
 
   /**
@@ -232,25 +326,6 @@ export class SalesHistoryComponent implements OnInit {
   private getFormattedDate(date: Date, defaultTime: string): Date {
     const datePart = formatDateISO(date);
     return new Date(`${datePart}${SALES_HISTORY_CONSTANTS.DATE.DATE_TIME_SEPARATOR}${defaultTime}`);
-  }
-
-  /**
-   * Filters sales by the product names they contain.
-   *
-   * @param searchTerm Search term.
-   */
-  filterSales(searchTerm: string): void {
-    if (!searchTerm) {
-      this.filteredSales.set([...this.sales()]);
-      return;
-    }
-
-    const term = searchTerm.toLowerCase();
-    this.filteredSales.set(
-      this.sales().filter((sale) =>
-        sale.products.some((product) => product.productName?.toLowerCase().includes(term))
-      )
-    );
   }
 
   /**
@@ -304,9 +379,9 @@ export class SalesHistoryComponent implements OnInit {
   }
 
   /**
-   * Handles search button click.
+   * Handles search button click by reloading the first page.
    */
   onSearch(): void {
-    this.loadSales();
+    this.reloadFromFirstPage();
   }
 }

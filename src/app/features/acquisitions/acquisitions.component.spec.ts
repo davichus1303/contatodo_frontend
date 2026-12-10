@@ -10,7 +10,8 @@ import { PermissionService } from '@core/application/permissions/permission.serv
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { Company } from '@core/domain/models/company.model';
-import { Acquisition } from '@core/domain/models/acquisition.model';
+import { Acquisition, AcquisitionSummary } from '@core/domain/models/acquisition.model';
+import { AcquisitionPage } from '@core/application/dto/acquisition-page.dto';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { Router } from '@angular/router';
@@ -38,21 +39,63 @@ const acquisitionsData: Acquisition[] = [
   }
 ];
 
+const summaryData: AcquisitionSummary = {
+  totalInvestment: 20,
+  totalExpenses: 50
+};
+
 const unitsData: UnitOfMeasure[] = [
   { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false }
 ];
 
+/**
+ * Builds a cursor page response around the given acquisitions.
+ *
+ * @param content Acquisitions of the page.
+ * @param overrides Navigation metadata overrides.
+ * @returns API response with the page.
+ */
+function pageResponse(
+  content: Acquisition[],
+  overrides: Partial<AcquisitionPage> = {}
+): ApiResponse<AcquisitionPage> {
+  const page: AcquisitionPage = {
+    content,
+    size: 10,
+    hasNext: true,
+    hasPrevious: false,
+    nextCursor: 'cursor-next',
+    previousCursor: null,
+    ...overrides
+  };
+  return { status: 200, message: 'OK', data: page };
+}
+
+/**
+ * Builds a summary response.
+ *
+ * @param summary Summary payload.
+ * @returns API response with the summary.
+ */
+function summaryResponse(summary: AcquisitionSummary): ApiResponse<AcquisitionSummary> {
+  return { status: 200, message: 'OK', data: summary };
+}
+
 describe('AcquisitionsComponent', () => {
   let component: AcquisitionsComponent;
   let fixture: ComponentFixture<AcquisitionsComponent>;
-  let getAcquisitionsSpy: jasmine.Spy;
+  let getAcquisitionsPageSpy: jasmine.Spy;
+  let getAcquisitionsSummarySpy: jasmine.Spy;
   let getActiveCompaniesSpy: jasmine.Spy;
   let errorSpy: jasmine.Spy;
 
   beforeEach(() => {
-    getAcquisitionsSpy = jasmine
-      .createSpy('getAcquisitions')
-      .and.returnValue(of({ status: 200, message: 'OK', data: acquisitionsData } as ApiResponse<Acquisition[]>));
+    getAcquisitionsPageSpy = jasmine
+      .createSpy('getAcquisitionsPage')
+      .and.returnValue(of(pageResponse(acquisitionsData)));
+    getAcquisitionsSummarySpy = jasmine
+      .createSpy('getAcquisitionsSummary')
+      .and.returnValue(of(summaryResponse(summaryData)));
     getActiveCompaniesSpy = jasmine
       .createSpy('getActiveCompanies')
       .and.returnValue(of({ status: 200, message: 'OK', data: companiesData } as ApiResponse<Company[]>));
@@ -61,7 +104,13 @@ describe('AcquisitionsComponent', () => {
     TestBed.configureTestingModule({
       imports: [AcquisitionsComponent],
       providers: [
-        { provide: AcquisitionsService, useValue: { getAcquisitions: getAcquisitionsSpy } },
+        {
+          provide: AcquisitionsService,
+          useValue: {
+            getAcquisitionsPage: getAcquisitionsPageSpy,
+            getAcquisitionsSummary: getAcquisitionsSummarySpy
+          }
+        },
         { provide: CompaniesService, useValue: { getActiveCompanies: getActiveCompaniesSpy } },
         {
           provide: UnitOfMeasureCatalogService,
@@ -90,13 +139,19 @@ describe('AcquisitionsComponent', () => {
   it('should read the acquisitions of the session company without a company parameter', () => {
     expect(component.canSelectCompany).toBeFalse();
     expect(getActiveCompaniesSpy).not.toHaveBeenCalled();
-    expect(getAcquisitionsSpy).toHaveBeenCalledTimes(1);
-    expect(getAcquisitionsSpy.calls.mostRecent().args[2]).toBeUndefined();
+    expect(getAcquisitionsPageSpy).toHaveBeenCalledTimes(1);
+    expect(getAcquisitionsPageSpy.calls.mostRecent().args[0].companyOid).toBeUndefined();
     expect(component.acquisitions().length).toBe(1);
+    expect(component.hasNext()).toBeTrue();
+  });
+
+  it('should read the totals of the range independently from the page', () => {
+    expect(getAcquisitionsSummarySpy).toHaveBeenCalledTimes(1);
+    expect(component.summary()).toEqual(summaryData);
   });
 
   it('should keep the subtitle and hide the company selector for a company session', () => {
-    expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.company-selector')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('ACQUISITIONS.SUBTITLE');
   });
 
@@ -113,21 +168,67 @@ describe('AcquisitionsComponent', () => {
     inputs.forEach((input: HTMLInputElement) => expect(input.disabled).toBeFalse());
   });
 
-  it('should reload the acquisitions when the date range changes', () => {
+  it('should reload the acquisitions when the date range changes and restart from the first page', () => {
+    component.goToNextPage();
+    expect(getAcquisitionsPageSpy.calls.mostRecent().args[0].cursor).toBe('cursor-next');
+
     const startDate = new Date('2026-09-01T07:00:00.000Z');
     const endDate = new Date('2026-09-30T23:59:59.000Z');
     component.startDateControl.setValue(startDate);
     component.endDateControl.setValue(endDate);
 
-    expect(getAcquisitionsSpy).toHaveBeenCalledTimes(3);
-    const args = getAcquisitionsSpy.calls.mostRecent().args;
-    expect(args[0]?.toISOString()).toBe(startDate.toISOString());
-    expect(args[1]?.toISOString()).toBe(endDate.toISOString());
-    expect(args[2]).toBeUndefined();
+    expect(getAcquisitionsPageSpy).toHaveBeenCalledTimes(4);
+    const query = getAcquisitionsPageSpy.calls.mostRecent().args[0];
+    expect(query.startDate?.toISOString()).toBe(startDate.toISOString());
+    expect(query.endDate?.toISOString()).toBe(endDate.toISOString());
+    expect(query.cursor).toBeUndefined();
+    expect(query.direction).toBe('next');
+    expect(query.companyOid).toBeUndefined();
+  });
+
+  it('should send the next cursor and direction when moving forward', () => {
+    component.goToNextPage();
+
+    const query = getAcquisitionsPageSpy.calls.mostRecent().args[0];
+    expect(query.cursor).toBe('cursor-next');
+    expect(query.direction).toBe('next');
+    expect(query.size).toBe(10);
+  });
+
+  it('should send the previous cursor and direction when moving backward', () => {
+    getAcquisitionsPageSpy.and.returnValue(
+      of(pageResponse(acquisitionsData, { hasPrevious: true, previousCursor: 'cursor-prev' }))
+    );
+    component.loadAcquisitions();
+
+    component.goToPreviousPage();
+
+    const query = getAcquisitionsPageSpy.calls.mostRecent().args[0];
+    expect(query.cursor).toBe('cursor-prev');
+    expect(query.direction).toBe('previous');
+  });
+
+  it('should restart from the first page when the page size changes', () => {
+    component.goToNextPage();
+    component.onPageSizeChange(20);
+
+    expect(component.pageSize()).toBe(20);
+    const query = getAcquisitionsPageSpy.calls.mostRecent().args[0];
+    expect(query.cursor).toBeUndefined();
+    expect(query.direction).toBe('next');
+    expect(query.size).toBe(20);
+  });
+
+  it('should render the pagination bar when the range has acquisitions', () => {
+    expect(fixture.nativeElement.querySelector('.pagination-bar')).toBeTruthy();
+    const nextButton: HTMLButtonElement = fixture.nativeElement.querySelector('.pagination-actions button:last-child');
+    const previousButton: HTMLButtonElement = fixture.nativeElement.querySelector('.pagination-actions button:first-child');
+    expect(nextButton.disabled).toBeFalse();
+    expect(previousButton.disabled).toBeTrue();
   });
 
   it('should notify the error and clear the loading state when the read fails', () => {
-    getAcquisitionsSpy.and.returnValue(throwError(() => ({ status: 500 })));
+    getAcquisitionsPageSpy.and.returnValue(throwError(() => ({ status: 500 })));
     component.loadAcquisitions();
 
     expect(errorSpy).toHaveBeenCalledWith(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_ACQUISITIONS);
@@ -138,7 +239,8 @@ describe('AcquisitionsComponent', () => {
 describe('AcquisitionsComponent (root session)', () => {
   let component: AcquisitionsComponent;
   let fixture: ComponentFixture<AcquisitionsComponent>;
-  let getAcquisitionsSpy: jasmine.Spy;
+  let getAcquisitionsPageSpy: jasmine.Spy;
+  let getAcquisitionsSummarySpy: jasmine.Spy;
   let getActiveCompaniesSpy: jasmine.Spy;
   let errorSpy: jasmine.Spy;
 
@@ -149,9 +251,12 @@ describe('AcquisitionsComponent (root session)', () => {
    * @param companiesError When true the companies request fails.
    */
   function setup(selectedCompanyOid: string | null = null, companiesError = false): void {
-    getAcquisitionsSpy = jasmine
-      .createSpy('getAcquisitions')
-      .and.returnValue(of({ status: 200, message: 'OK', data: acquisitionsData } as ApiResponse<Acquisition[]>));
+    getAcquisitionsPageSpy = jasmine
+      .createSpy('getAcquisitionsPage')
+      .and.returnValue(of(pageResponse(acquisitionsData)));
+    getAcquisitionsSummarySpy = jasmine
+      .createSpy('getAcquisitionsSummary')
+      .and.returnValue(of(summaryResponse(summaryData)));
     getActiveCompaniesSpy = jasmine
       .createSpy('getActiveCompanies')
       .and.returnValue(
@@ -164,7 +269,13 @@ describe('AcquisitionsComponent (root session)', () => {
     TestBed.configureTestingModule({
       imports: [AcquisitionsComponent],
       providers: [
-        { provide: AcquisitionsService, useValue: { getAcquisitions: getAcquisitionsSpy } },
+        {
+          provide: AcquisitionsService,
+          useValue: {
+            getAcquisitionsPage: getAcquisitionsPageSpy,
+            getAcquisitionsSummary: getAcquisitionsSummarySpy
+          }
+        },
         { provide: CompaniesService, useValue: { getActiveCompanies: getActiveCompaniesSpy } },
         {
           provide: UnitOfMeasureCatalogService,
@@ -198,14 +309,15 @@ describe('AcquisitionsComponent (root session)', () => {
     expect(component.canSelectCompany).toBeTrue();
     expect(getActiveCompaniesSpy).toHaveBeenCalled();
     expect(component.companies().length).toBe(2);
-    expect(fixture.nativeElement.querySelector('mat-select')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.company-selector mat-select')).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('ACQUISITIONS.SUBTITLE');
   });
 
   it('should not read the acquisitions until a company is selected', () => {
     setup();
 
-    expect(getAcquisitionsSpy).not.toHaveBeenCalled();
+    expect(getAcquisitionsPageSpy).not.toHaveBeenCalled();
+    expect(getAcquisitionsSummarySpy).not.toHaveBeenCalled();
     expect(component.acquisitions()).toEqual([]);
   });
 
@@ -229,9 +341,10 @@ describe('AcquisitionsComponent (root session)', () => {
     component.onCompanySelected('company-2');
     fixture.detectChanges();
 
-    expect(getAcquisitionsSpy).toHaveBeenCalledTimes(1);
-    expect(getAcquisitionsSpy.calls.mostRecent().args[2]).toBe('company-2');
+    expect(getAcquisitionsPageSpy).toHaveBeenCalledTimes(1);
+    expect(getAcquisitionsPageSpy.calls.mostRecent().args[0].companyOid).toBe('company-2');
     expect(component.acquisitions().length).toBe(1);
+    expect(component.summary()).toEqual(summaryData);
     expect(TestBed.inject(CompanySelectionService).companyOid()).toBe('company-2');
     expect(component.endDateControl.disabled).toBeFalse();
 
@@ -242,21 +355,24 @@ describe('AcquisitionsComponent (root session)', () => {
   it('should block the date range again and clear the results when the selection is cleared', () => {
     setup('company-2');
 
-    expect(getAcquisitionsSpy).toHaveBeenCalledTimes(1);
+    expect(getAcquisitionsPageSpy).toHaveBeenCalledTimes(1);
 
     component.onCompanySelected(null);
     fixture.detectChanges();
 
     expect(component.acquisitions()).toEqual([]);
+    expect(component.hasNext()).toBeFalse();
+    expect(component.hasPrevious()).toBeFalse();
+    expect(component.summary()).toEqual({ totalInvestment: 0, totalExpenses: 0 });
     expect(component.startDateControl.disabled).toBeTrue();
-    expect(getAcquisitionsSpy).toHaveBeenCalledTimes(1);
+    expect(getAcquisitionsPageSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should inherit the company selected on another page of the session', () => {
     setup('company-2');
 
     expect(component.companyOid()).toBe('company-2');
-    expect(getAcquisitionsSpy.calls.mostRecent().args[2]).toBe('company-2');
+    expect(getAcquisitionsPageSpy.calls.mostRecent().args[0].companyOid).toBe('company-2');
     expect(component.startDateControl.disabled).toBeFalse();
   });
 
