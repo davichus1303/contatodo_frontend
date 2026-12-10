@@ -17,14 +17,19 @@
   </div>
 
   <ng-container *ngIf="!canSelectCompany || companyOid()">
-    <mat-form-field *ngIf="branches().length > 0" appearance="outline" class="branch-selector">
-      <mat-label>{{ i18nService.translate('sales.selectBranch') }}</mat-label>
-      <mat-select [value]="branchOid()" (selectionChange)="onBranchSelected($event.value)">
-        <mat-option *ngFor="let branch of branches()" [value]="branch.id">
-          {{ branch.name }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
+    <ng-container *ngIf="branches().length > 0">
+      <mat-form-field *ngIf="!isBranchLocked()" appearance="outline" class="branch-selector">
+        <mat-label>{{ i18nService.translate('sales.selectBranch') }}</mat-label>
+        <mat-select [value]="branchOid()" (selectionChange)="onBranchSelected($event.value)">
+          <mat-option *ngFor="let branch of branches()" [value]="branch.id">
+            {{ branch.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+      <div *ngIf="isBranchLocked()" class="branch-badge">
+        {{ i18nService.translate('sales.branch') }}: {{ lockedBranchName() }}
+      </div>
+    </ng-container>
 
     <div class="add-row">
       <mat-form-field appearance="outline" class="search-field">

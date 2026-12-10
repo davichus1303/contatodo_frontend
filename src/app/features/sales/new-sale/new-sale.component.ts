@@ -23,6 +23,7 @@ import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { Observable, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '@core/auth/auth.service';
 import { BranchesService } from '@core/application/branches/branches.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
@@ -94,6 +95,7 @@ interface SaleLineDraft {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NewSaleComponent implements OnInit, AfterViewInit {
+  private readonly authService = inject(AuthService);
   private readonly productsService = inject(ProductsService);
   private readonly salesService = inject(SalesService);
   private readonly dealsService = inject(DealsService);
@@ -111,12 +113,14 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
 
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly offersCache = new Map<string, readonly Deal[]>();
+  private sessionBranchOid: string | null = null;
 
   readonly lines = signal<SaleLineDraft[]>([]);
   readonly units = signal<readonly UnitOfMeasure[]>([]);
   readonly companies = signal<Company[]>([]);
   readonly branches = signal<Branch[]>([]);
   readonly branchOid = signal<string | null>(null);
+  readonly isBranchLocked = signal<boolean>(false);
   readonly companyOid = signal<string | null>(this.companySelection.companyOid());
   readonly searchResults = signal<Product[]>([]);
   readonly isSearching = signal<boolean>(false);
@@ -133,6 +137,14 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   );
 
   /**
+   * Name of the branch locked by the session claim, resolved against the
+   * loaded catalog. Falls back to a dash while the catalog is unresolved.
+   */
+  readonly lockedBranchName = computed(
+    () => this.branches().find((branch) => branch.id === this.branchOid())?.name ?? '—'
+  );
+
+  /**
    * Whether the session may choose the owning company.
    *
    * Only a root session sees the selector: it carries no company claim, so the
@@ -146,6 +158,8 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    * units used to resolve each product's unit of measure.
    */
   ngOnInit(): void {
+    this.applySessionBranch();
+
     if (this.canSelectCompany) {
       this.loadCompanies();
     }
@@ -156,6 +170,26 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
     }
 
     this.subscribeToSearch();
+    this.syncEntryControls();
+  }
+
+  /**
+   * Preselects and locks the branch carried by the session token.
+   *
+   * <p>A session whose JWT includes a {@code branchOid} claim is already tied
+   * to a branch, so the selector is rendered disabled with that value. Sessions
+   * without the claim keep the selector editable and must pick a branch
+   * before products can be added.</p>
+   */
+  private applySessionBranch(): void {
+    const sessionBranchOid = this.authService.getBranchOid();
+    if (!sessionBranchOid) {
+      return;
+    }
+
+    this.sessionBranchOid = sessionBranchOid;
+    this.branchOid.set(sessionBranchOid);
+    this.isBranchLocked.set(true);
   }
 
   /**
@@ -211,9 +245,11 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: (response) => {
           this.branches.set(response.data ?? []);
+          this.syncEntryControls();
         },
         error: () => {
           this.branches.set([]);
+          this.syncEntryControls();
           this.notifications.error(this.i18nService.translate('sales.errorLoadingBranches'));
         }
       });
@@ -226,6 +262,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    */
   onBranchSelected(branchOid: string | null): void {
     this.branchOid.set(branchOid);
+    this.syncEntryControls();
   }
 
   /**
@@ -236,9 +273,10 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   onCompanySelected(companyOid: string | null): void {
     this.companyOid.set(companyOid);
     this.companySelection.select(companyOid);
-    this.branchOid.set(null);
+    this.branchOid.set(this.sessionBranchOid);
     this.branches.set([]);
     this.resetSale();
+    this.syncEntryControls();
     if (companyOid) {
       this.loadUnits();
       this.loadBranches();
@@ -601,6 +639,25 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
           );
         }
       });
+  }
+
+  /**
+   * Enables or disables the product entry controls from the branch state.
+   *
+   * <p>While the company has branches and none is selected, the search box and
+   * the quantity field stay disabled so no product can be added. A locked
+   * session branch or a company without branches leaves them enabled.</p>
+   */
+  private syncEntryControls(): void {
+    const blocked = this.branches().length > 0 && !this.branchOid();
+
+    if (blocked) {
+      this.searchControl.controls.search.disable({ emitEvent: false });
+      this.quantityControl.disable({ emitEvent: false });
+    } else {
+      this.searchControl.controls.search.enable({ emitEvent: false });
+      this.quantityControl.enable({ emitEvent: false });
+    }
   }
 
   /**
