@@ -15,4 +15,5 @@ export interface CreateSaleRequest {
   products: CreateSaleProductRequest[];
   notes?: string;
   companyOid?: string;
+  branchOid?: string;
 }

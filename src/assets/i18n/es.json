@@ -68,6 +68,8 @@
     "keepSale": "Continuar venta",
     "clearSale": "Sí, cancelar",
     "errorLoadingUnits": "Error cargando las unidades de medida",
+    "selectBranch": "Selecciona una sucursal",
+    "errorLoadingBranches": "Error cargando las sucursales",
     "offerText": "Oferta: El producto “{{name}}” tiene oferta “{{quantity}}” x “{{price}}”$ y a partir de “{{from}}” {{unit}} el precio baja a “{{unitPrice}}”$ por producto"
   },
   "toolbar": {
