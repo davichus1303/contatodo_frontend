@@ -43,7 +43,8 @@ describe('SalesHistoryComponent', () => {
           unitOfMeasureOid: 'uom-1',
           unitOfMeasureName: 'Unidad',
           unitOfMeasureAbbrev: 'u',
-          partialPrice: 18
+          partialPrice: 18,
+          promotions: []
         }
       ],
       userOid: 'user-1',
@@ -63,13 +64,15 @@ describe('SalesHistoryComponent', () => {
           productOid: 'product-2',
           productName: 'Arroz con pollo',
           quantity: 1,
-          partialPrice: 7
+          partialPrice: 7,
+          promotions: []
         },
         {
           productOid: 'product-3',
           productName: 'Chicha',
           quantity: 2,
-          partialPrice: 5
+          partialPrice: 5,
+          promotions: []
         }
       ],
       userOid: 'user-1',

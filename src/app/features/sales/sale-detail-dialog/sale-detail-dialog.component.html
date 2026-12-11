@@ -27,7 +27,7 @@
 
       <ng-container matColumnDef="promotion">
         <th mat-header-cell *matHeaderCellDef>{{ i18nService.translate('sales.promotion') }}</th>
-        <td mat-cell *matCellDef="let line">—</td>
+        <td mat-cell *matCellDef="let line">{{ promotionLabel(line) }}</td>
       </ng-container>
 
       <ng-container matColumnDef="price">
