@@ -5,7 +5,9 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
-import { NewSaleComponent } from './new-sale.component';
+import { Deal } from '@core/domain/models/deal.model';
+import { Product } from '@core/domain/models/product.model';
+import { NewSaleComponent, SaleLineDraft } from './new-sale.component';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
@@ -152,5 +154,120 @@ describe('NewSaleComponent branch gating', () => {
     expect(component.branches()).toEqual([]);
     expect(component.searchControl.controls.search.enabled).toBeTrue();
     expect(component.quantityControl.enabled).toBeTrue();
+  });
+});
+
+/**
+ * Coverage for the offer presentation of the new sale page.
+ *
+ * Every product tier must stay visible in the offers box and the promotion
+ * column must describe the tier that applies to the sold quantity.
+ */
+describe('NewSaleComponent offer presentation', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  const product: Product = {
+    id: 'product-1',
+    name: 'Gato de peluche',
+    description: '',
+    unitOfMeasures: ['uom-1'],
+    stock: 100,
+    code: '1',
+    realCost: 40,
+    unitRealCost: 40,
+    unitPublicCost: 75,
+    isActive: true
+  };
+
+  function deal(quantity: number, price: number): Deal {
+    return {
+      id: `deal-${quantity}`,
+      productOid: product.id,
+      unitOfMeasureOid: 'uom-1',
+      quantity,
+      price,
+      companyOid: 'company-1',
+      isActive: true,
+      isDelete: false
+    };
+  }
+
+  function line(quantity: number, offers: readonly Deal[]): SaleLineDraft {
+    return {
+      product,
+      quantity,
+      unitOfMeasureOid: 'uom-1',
+      unitOfMeasureName: 'Unidad',
+      offers,
+      partialPrice: 0
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.match((req) => req.url.includes('/branch'))
+      .forEach((request) => request.flush({ status: 200, message: 'OK', data: [] }));
+
+    spyOn(component.i18nService, 'translate').and.callFake((key: string) => {
+      const templates: Record<string, string> = {
+        'sales.offerText': '{{name}}: {{tiers}}',
+        'sales.offerTier': 'desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)',
+        'sales.promotionText': '{{quantity}} × ${{price}} (${{unitPrice}}/u.)'
+      };
+      return templates[key] ?? key;
+    });
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should list every offer tier of a product in the offers box', () => {
+    component.lines.set([line(3, [deal(12, 720), deal(3, 200)])]);
+
+    expect(component.offerTexts()).toEqual([
+      'Gato de peluche: desde 3 Unidad → $200.00 ($66.67/u.) · desde 12 Unidad → $720.00 ($60.00/u.)'
+    ]);
+  });
+
+  it('should show the tier applied to the sold quantity in the promotion column', () => {
+    const offers = [deal(3, 200), deal(12, 720)];
+
+    component.lines.set([line(4, offers)]);
+
+    expect(component.promotionFor(component.lines()[0])).toBe('3 × $200.00 ($66.67/u.)');
+  });
+
+  it('should leave the promotion column empty below the first tier', () => {
+    component.lines.set([line(2, [deal(3, 200)])]);
+
+    expect(component.promotionFor(component.lines()[0])).toBe('');
   });
 });

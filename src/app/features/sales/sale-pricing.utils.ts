@@ -50,8 +50,22 @@ export function findApplicableOffer(offers: readonly Deal[], quantity: number): 
 export function resolveUnitPrice(product: Product, offers: readonly Deal[], quantity: number): number {
   const offer = findApplicableOffer(offers, quantity);
 
-  if (!offer || !Number.isFinite(offer.price) || offer.quantity <= 0) {
+  if (!offer) {
     return product.unitPublicCost;
+  }
+
+  return resolveOfferUnitPrice(offer);
+}
+
+/**
+ * Resolves the per-product price of an offer tier.
+ *
+ * @param offer Offer tier whose package price and quantity define the price.
+ * @returns Per-product price of the tier.
+ */
+export function resolveOfferUnitPrice(offer: Deal): number {
+  if (!Number.isFinite(offer.price) || offer.quantity <= 0) {
+    return offer.price;
   }
 
   return offer.price / offer.quantity;
@@ -70,31 +84,95 @@ export function calculateLineTotal(product: Product, offers: readonly Deal[], qu
 }
 
 /**
- * Builds the human-readable offer description shown in the offers box.
+ * Builds the human-readable description of one offer tier.
  *
- * @param template Translation template with `{{name}}`, `{{quantity}}`,
- * `{{price}}`, `{{from}}`, `{{unit}}` and `{{unitPrice}}` placeholders.
- * @param productName Product name.
+ * @param template Translation template with `{{quantity}}`, `{{price}}`,
+ * `{{from}}`, `{{unit}}` and `{{unitPrice}}` placeholders.
  * @param offer Offer tier to describe.
  * @param unitName Unit of measure name.
- * @returns Resolved offer text.
+ * @returns Resolved tier text.
  */
-export function buildOfferText(
+export function buildOfferTierText(template: string, offer: Deal, unitName: string): string {
+  return fillTemplate(template, tierReplacements(offer, unitName));
+}
+
+/**
+ * Builds one description per offer tier, ordered by quantity ascending.
+ *
+ * @param template Translation template for a single tier.
+ * @param offers Offer tiers to describe.
+ * @param unitName Unit of measure name.
+ * @returns Every tier description in ascending quantity order.
+ */
+export function buildOfferTierTexts(
+  template: string,
+  offers: readonly Deal[],
+  unitName: string
+): readonly string[] {
+  return [...offers]
+    .filter((offer) => Number.isFinite(offer.quantity) && offer.quantity > 0)
+    .sort((first, second) => first.quantity - second.quantity)
+    .map((offer) => buildOfferTierText(template, offer, unitName));
+}
+
+/**
+ * Builds the product line of the offers box with every tier joined together.
+ *
+ * @param template Translation template with `{{name}}` and `{{tiers}}`.
+ * @param productName Product name.
+ * @param tierTexts Resolved tier descriptions.
+ * @param separator Text placed between tier descriptions.
+ * @returns Resolved product offer text.
+ */
+export function buildOfferProductText(
   template: string,
   productName: string,
-  offer: Deal,
-  unitName: string
+  tierTexts: readonly string[],
+  separator: string
 ): string {
-  const unitPrice = offer.quantity > 0 ? offer.price / offer.quantity : offer.price;
-  const replacements: Record<string, string> = {
+  return fillTemplate(template, {
     name: productName,
+    tiers: tierTexts.join(separator)
+  });
+}
+
+/**
+ * Builds the promotion label of the tier applied to a sale line.
+ *
+ * @param template Translation template with `{{quantity}}`, `{{price}}` and
+ * `{{unitPrice}}` placeholders.
+ * @param offer Applied offer tier.
+ * @returns Resolved promotion text.
+ */
+export function buildPromotionText(template: string, offer: Deal): string {
+  return fillTemplate(template, tierReplacements(offer, ''));
+}
+
+/**
+ * Builds the placeholder values shared by every offer description.
+ *
+ * @param offer Offer tier to describe.
+ * @param unitName Unit of measure name.
+ * @returns Placeholder values indexed by key.
+ */
+function tierReplacements(offer: Deal, unitName: string): Record<string, string> {
+  return {
     quantity: formatNumber(offer.quantity),
     price: formatMoneyValue(offer.price),
     from: formatNumber(offer.quantity),
     unit: unitName,
-    unitPrice: formatMoneyValue(unitPrice)
+    unitPrice: formatMoneyValue(resolveOfferUnitPrice(offer))
   };
+}
 
+/**
+ * Replaces every `{{key}}` placeholder of a template.
+ *
+ * @param template Template with `{{key}}` placeholders.
+ * @param replacements Values indexed by placeholder key.
+ * @returns Resolved text.
+ */
+function fillTemplate(template: string, replacements: Record<string, string>): string {
   return Object.entries(replacements).reduce(
     (text, [key, value]) => text.replace(new RegExp(`{{\\s*${key}\\s*}}`, 'g'), value),
     template

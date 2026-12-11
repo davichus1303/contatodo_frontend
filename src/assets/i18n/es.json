@@ -71,7 +71,9 @@
     "selectBranch": "Selecciona una sucursal",
     "branch": "Sucursal",
     "errorLoadingBranches": "Error cargando las sucursales",
-    "offerText": "Oferta: El producto “{{name}}” tiene oferta “{{quantity}}” x “{{price}}”$ y a partir de “{{from}}” {{unit}} el precio baja a “{{unitPrice}}”$ por producto"
+    "offerText": "{{name}}: {{tiers}}",
+    "offerTier": "desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)",
+    "promotionText": "{{quantity}} × ${{price}} (${{unitPrice}}/u.)"
   },
   "toolbar": {
     "logout": "Cerrar sesión"
