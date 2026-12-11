@@ -22,6 +22,10 @@ import { AcquisitionTypeDeleteDialogComponent } from './acquisition-type-delete-
 import { UpdateAcquisitionTypeRequest } from '@core/application/dto/acquisition-type-request.dto';
 import { addPendingId, removePendingId } from '@shared/utils/pending-ids.utils';
 import { PermissionDirective } from '@shared/directives/permission.directive';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
+import { CompaniesService } from '@core/application/companies/companies.service';
+import { Company } from '@core/domain/models/company.model';
 
 export type SortOption = 'nameAsc' | 'nameDesc' | 'activeFirst' | 'inactiveFirst';
 
@@ -51,6 +55,9 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
   private readonly dialog = inject(MatDialog);
   readonly i18nService = inject(I18nService);
   private readonly destroy$ = new Subject<void>();
+  private readonly companySelectionService = inject(CompanySelectionService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly companiesService = inject(CompaniesService);
 
   readonly searchControl = new FormControl<string>('');
   readonly sortControl = new FormControl<SortOption>('nameAsc');
@@ -59,6 +66,10 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
   readonly acquisitionTypes = signal<AcquisitionType[]>([]);
   readonly isLoading = signal<boolean>(false);
   readonly updatingIds = signal<Set<string>>(new Set());
+  readonly companies = signal<Company[]>([]);
+  readonly companyOid = signal<string | null>(null);
+
+  readonly canSelectCompany = this.permissionService.isRoot();
 
   readonly filteredAcquisitionTypes = computed(() => {
     const searchTerm = this.searchTerm().toLowerCase();
@@ -111,7 +122,44 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
       this.sortOption.set(value ?? 'nameAsc');
     });
 
-    this.loadAcquisitionTypes();
+    this.init();
+  }
+
+  private init(): void {
+    this.companyOid.set(this.companySelectionService.companyOid());
+    if (this.canSelectCompany) {
+      this.loadCompanies();
+      if (this.companyOid()) {
+        this.loadAcquisitionTypes();
+      }
+    } else {
+      this.loadAcquisitionTypes();
+    }
+  }
+
+  private loadCompanies(): void {
+    this.companiesService.getActiveCompanies().subscribe({
+      next: (response: ApiResponse<Company[]>) => {
+        this.companies.set(response.data ?? []);
+      },
+      error: () => {
+        this.notifications.error(this.i18nService.translate('ACQUISITION_TYPE_CATALOG.MESSAGES.ERROR_LOADING_COMPANIES'));
+      }
+    });
+  }
+
+  onCompanySelected(companyOid: string | null): void {
+    this.companyOid.set(companyOid);
+    this.companySelectionService.select(companyOid);
+    if (companyOid || !this.canSelectCompany) {
+      this.loadAcquisitionTypes();
+    } else {
+      this.acquisitionTypes.set([]);
+    }
+  }
+
+  isCreateDisabled(): boolean {
+    return this.canSelectCompany && !this.companyOid();
   }
 
   /**
@@ -121,10 +169,14 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
     if (this.isLoading()) {
       return;
     }
+    if (this.canSelectCompany && !this.companyOid()) {
+      return;
+    }
 
     this.isLoading.set(true);
+    const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
 
-    this.acquisitionTypeService.getAllNotDeletedAcquisitionTypes().pipe(
+    this.acquisitionTypeService.getAllNotDeletedAcquisitionTypes(companyOid).pipe(
       takeUntil(this.destroy$)
     ).subscribe({
       next: (response: ApiResponse<AcquisitionType[]>) => {
@@ -180,7 +232,7 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
   openDeleteDialog(acquisitionType: AcquisitionType): void {
     const dialogRef = this.dialog.open(AcquisitionTypeDeleteDialogComponent, {
       width: '360px',
-      data: { acquisitionType }
+      data: { acquisitionType, companyOid: this.companyOid() }
     });
 
     dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe((deleted: boolean | undefined) => {
@@ -259,7 +311,8 @@ export class AcquisitionTypeCatalogComponent implements OnDestroy {
     const updateRequest: UpdateAcquisitionTypeRequest = {
       name: acquisitionType.name,
       description: acquisitionType.description,
-      isActive: newStatus
+      isActive: newStatus,
+      companyOid: this.companyOid() ?? undefined
     };
 
     this.acquisitionTypeService.updateAcquisitionType(acquisitionType.id, updateRequest).pipe(

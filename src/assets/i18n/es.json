@@ -314,6 +314,7 @@
   "ACQUISITION_TYPE_CATALOG": {
     "TITLE": "Catálogo de Tipos de Adquisición",
     "SUBTITLE": "Gestiona tus tipos de adquisición",
+    "SELECT_COMPANY": "Selecciona una compañía",
     "NEW_BUTTON": "Nuevo Tipo de Adquisición",
     "SEARCH": {
       "LABEL": "Buscar",
@@ -381,7 +382,8 @@
       "CONFIRM": "Aceptar",
       "CANCEL": "Cancelar",
       "UPDATE_SUCCESS": "Tipo de adquisición actualizado exitosamente",
-      "UPDATE_ERROR": "Error actualizando tipo de adquisición"
+      "UPDATE_ERROR": "Error actualizando tipo de adquisición",
+      "ERROR_LOADING_COMPANIES": "Error cargando compañías"
     }
   },
   "COMPANY_CATALOG": {

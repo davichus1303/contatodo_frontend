@@ -16,6 +16,8 @@ import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { nonBlank } from '@shared/validators/domain.validators';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
 
 export type AcquisitionTypeDialogMode = 'create' | 'edit';
 
@@ -54,6 +56,8 @@ export class AcquisitionTypeDialogComponent {
   private readonly acquisitionTypeService = inject(AcquisitionTypeService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
+  private readonly companySelectionService = inject(CompanySelectionService);
+  private readonly permissionService = inject(PermissionService);
   readonly i18nService = inject(I18nService);
   readonly mode: AcquisitionTypeDialogMode = this.data.mode;
 
@@ -137,7 +141,8 @@ export class AcquisitionTypeDialogComponent {
       const payload: CreateAcquisitionTypeRequest = {
         name,
         description: descriptionValue,
-        affectsInventory
+        affectsInventory,
+        companyOid: this.getCompanyOid()
       };
 
       this.acquisitionTypeService.createAcquisitionType(payload).subscribe({
@@ -158,7 +163,8 @@ export class AcquisitionTypeDialogComponent {
     const payload: UpdateAcquisitionTypeRequest = {
       name,
       description: descriptionValue,
-      affectsInventory
+      affectsInventory,
+      companyOid: this.getCompanyOid()
     };
 
     this.acquisitionTypeService.updateAcquisitionType(acquisitionTypeId, payload).subscribe({
@@ -172,6 +178,20 @@ export class AcquisitionTypeDialogComponent {
         this.notifications.error(extractApiErrorMessage(error, this.i18nService.translate('ACQUISITION_TYPE_CATALOG.MESSAGES.ERROR_UPDATING')));
       }
     });
+  }
+
+  /**
+   * Resolves the company the type belongs to: the root selection, or none for
+   * company users whose session company applies.
+   *
+   * @returns Company identifier or undefined.
+   */
+  private getCompanyOid(): string | undefined {
+    if (this.permissionService.isRoot()) {
+      const selected = this.companySelectionService.companyOid();
+      return selected && selected.length > 0 ? selected : undefined;
+    }
+    return undefined;
   }
 
   get isSubmitDisabled(): boolean {
