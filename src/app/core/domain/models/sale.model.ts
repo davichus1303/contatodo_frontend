@@ -1,4 +1,5 @@
 import { DomainError, domainError } from '../errors/domain-error';
+import { Deal, createDeal } from './deal.model';
 import { err, ok, Result } from '../result';
 import { isFiniteNumber, isNonEmptyString, isRecord, optionalString } from '../validation/primitive.rules';
 import { SALES_CONSTANTS } from '@shared/constants/sales.constants';
@@ -14,6 +15,7 @@ export interface SaleProduct {
   readonly unitOfMeasureName?: string;
   readonly unitOfMeasureAbbrev?: string;
   readonly partialPrice: number;
+  readonly promotions: readonly Deal[];
 }
 
 /**
@@ -205,9 +207,30 @@ function normalizeProducts(raw: unknown, errors: DomainError[]): readonly SalePr
       unitOfMeasureOid: optionalString(item['unitOfMeasureOid']),
       unitOfMeasureName: optionalString(item['unitOfMeasureName']),
       unitOfMeasureAbbrev: optionalString(item['unitOfMeasureAbbrev']),
-      partialPrice: item['partialPrice'] as number
+      partialPrice: item['partialPrice'] as number,
+      promotions: normalizePromotions(item['promotions'])
     });
   });
 
   return products;
+}
+
+/**
+ * Normalizes the optional promotions of a product line.
+ *
+ * <p>Entries that do not satisfy the deal contract are dropped instead of
+ * failing the whole sale, because promotions are display data joined by the
+ * backend.</p>
+ *
+ * @param raw Raw `promotions` value.
+ * @returns Validated promotions, empty when absent or invalid.
+ */
+function normalizePromotions(raw: unknown): readonly Deal[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((item) => {
+    const result = createDeal(item);
+    return result.ok ? [result.value] : [];
+  });
 }
