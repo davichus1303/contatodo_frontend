@@ -89,7 +89,7 @@ export class NewAcquisitionComponent {
    * Loads acquisition types from the API.
    */
   private loadAcquisitionTypes(): void {
-    this.acquisitionTypeService.getAcquisitionTypes()
+    this.acquisitionTypeService.getAcquisitionTypes(this.companyOid)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response: ApiResponse<AcquisitionType[]>) => {

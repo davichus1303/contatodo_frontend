@@ -10,8 +10,7 @@ import { ACQUISITION_TYPES_URL } from '../../config/api-routes.constants';
 import { CreateAcquisitionTypeRequest, UpdateAcquisitionTypeRequest } from '../dto/acquisition-type-request.dto';
 
 /**
- * Use cases for acquisition types (list active, list all non-deleted,
- * create, update, soft delete).
+ * Use cases for acquisition types.
  */
 @Injectable({
   providedIn: 'root'
@@ -21,23 +20,25 @@ export class AcquisitionTypeService {
   private readonly apiUrl = ACQUISITION_TYPES_URL;
 
   /**
-   * Retrieves all active and non-deleted acquisition types.
+   * Retrieves the active acquisition types visible to a company.
    *
+   * @param companyOid Company identifier, or undefined to use the session company.
    * @returns Observable with API response containing acquisition types.
    */
-  getAcquisitionTypes(): Observable<ApiResponse<AcquisitionType[]>> {
-    return this.http.get<ApiResponse<unknown>>(this.apiUrl).pipe(
+  getAcquisitionTypes(companyOid?: string): Observable<ApiResponse<AcquisitionType[]>> {
+    return this.http.get<ApiResponse<unknown>>(this.apiUrl, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, mapAcquisitionTypes(response.data)))
     );
   }
 
   /**
-   * Retrieves all non-deleted acquisition types (both active and inactive) for administration.
+   * Retrieves all non-deleted acquisition types for administration.
    *
+   * @param companyOid Company identifier, or undefined to use the session company.
    * @returns Observable with API response containing acquisition types.
    */
-  getAllNotDeletedAcquisitionTypes(): Observable<ApiResponse<AcquisitionType[]>> {
-    return this.http.get<ApiResponse<unknown>>(`${this.apiUrl}/admin/all`).pipe(
+  getAllNotDeletedAcquisitionTypes(companyOid?: string): Observable<ApiResponse<AcquisitionType[]>> {
+    return this.http.get<ApiResponse<unknown>>(`${this.apiUrl}/admin/all`, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, mapAcquisitionTypes(response.data)))
     );
   }
@@ -45,7 +46,7 @@ export class AcquisitionTypeService {
   /**
    * Creates a new acquisition type.
    *
-   * @param payload Creation request data.
+   * @param payload Create acquisition type request.
    * @returns Observable with API response containing the created acquisition type.
    */
   createAcquisitionType(payload: CreateAcquisitionTypeRequest): Observable<ApiResponse<AcquisitionType>> {
@@ -57,8 +58,8 @@ export class AcquisitionTypeService {
   /**
    * Updates an existing acquisition type.
    *
-   * @param id Acquisition type ID.
-   * @param payload Update request data.
+   * @param id Acquisition type identifier.
+   * @param payload Update acquisition type request.
    * @returns Observable with API response containing the updated acquisition type.
    */
   updateAcquisitionType(
@@ -71,26 +72,34 @@ export class AcquisitionTypeService {
   }
 
   /**
-   * Soft-deletes an acquisition type.
+   * Logically deletes an acquisition type.
    *
-   * @param id Acquisition type ID.
+   * @param id Acquisition type identifier.
+   * @param companyOid Company identifier, or undefined to use the session company.
    * @returns Observable with API response containing the deleted acquisition type.
    */
-  deleteAcquisitionType(id: string): Observable<ApiResponse<AcquisitionType>> {
-    return this.http.delete<ApiResponse<unknown>>(`${this.apiUrl}/${id}`).pipe(
+  deleteAcquisitionType(id: string, companyOid?: string): Observable<ApiResponse<AcquisitionType>> {
+    return this.http.delete<ApiResponse<unknown>>(`${this.apiUrl}/${id}`, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, createAcquisitionType(response.data)))
     );
   }
 
   /**
-   * Replaces the raw transport `data` with its validated domain value.
+   * Builds the optional company query parameter.
    *
-   * Fail-fast: a contract violation is rethrown through the observable error
-   * channel, so callers never receive unvalidated transport data.
+   * @param companyOid Company identifier, or undefined for a session-scoped read.
+   * @returns Request options with the company parameter when present.
+   */
+  private companyOptions(companyOid?: string): { params?: { companyOid: string } } {
+    return companyOid ? { params: { companyOid } } : {};
+  }
+
+  /**
+   * Maps the raw payload into the domain result, preserving the API envelope.
    *
    * @param response Raw API response.
-   * @param mapped Result of mapping {@link ApiResponse.data}.
-   * @returns API response whose `data` is the domain value.
+   * @param mapped Domain mapping result.
+   * @returns API response with the mapped data.
    */
   private withMappedData<T>(
     response: ApiResponse<unknown>,
