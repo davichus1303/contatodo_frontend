@@ -336,6 +336,11 @@
       "DELETE": "Eliminar",
       "TOGGLE_STATUS": "Activar/Desactivar"
     },
+    "INVENTORY_IMPACT": {
+      "LABEL": "Afecta el inventario",
+      "YES": "Sí",
+      "NO": "No"
+    },
     "MODAL": {
       "CREATE_TITLE": "Nuevo Tipo de Adquisición",
       "EDIT_TITLE": "Editar Tipo de Adquisición",

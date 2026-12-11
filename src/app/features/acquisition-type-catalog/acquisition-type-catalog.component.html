@@ -56,6 +56,15 @@
             @if (type.description) {
               <p class="description">{{ type.description }}</p>
             }
+            <p class="inventory-impact">
+              <mat-icon>inventory_2</mat-icon>
+              <span>
+                {{ i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.LABEL') }}:
+                {{ type.affectsInventory
+                  ? i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.YES')
+                  : i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.NO') }}
+              </span>
+            </p>
             <div class="card-actions">
               <button mat-icon-button color="primary" [title]="i18nService.translate('ACQUISITION_TYPE_CATALOG.ACTIONS.EDIT')" (click)="openEditDialog(type)">
                 <mat-icon>edit</mat-icon>
