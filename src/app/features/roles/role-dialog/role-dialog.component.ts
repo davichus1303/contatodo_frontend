@@ -17,6 +17,8 @@ import { extractApiErrorMessage } from '@core/application/ports/api-error';
 import { CreateRoleRequest, RolePermissionPayload, UpdateRoleRequest } from '@core/application/dto/role-request.dto';
 import { RoleDialogData, RoleDialogLabels, RoleDialogMode } from '@shared/interfaces/role-dialog.interfaces';
 import { nonBlank } from '@shared/validators/domain.validators';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
 
 /**
  * Reactive form controls for the permission block of a single module.
@@ -61,6 +63,8 @@ export class RoleDialogComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly rolesService = inject(RolesService);
   private readonly notifications = inject(NotificationService);
+  private readonly companySelectionService = inject(CompanySelectionService);
+  private readonly permissionService = inject(PermissionService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly mode: RoleDialogMode = this.data.mode;
@@ -205,7 +209,8 @@ export class RoleDialogComponent {
 
     const payload: CreateRoleRequest = {
       name: this.form.controls.name.value.trim(),
-      permissions: this.buildPermissionsPayload()
+      permissions: this.buildPermissionsPayload(),
+      companyOid: this.getCompanyOid()
     };
 
     this.rolesService.createRole(payload).subscribe({
@@ -231,7 +236,8 @@ export class RoleDialogComponent {
 
     const payload: UpdateRoleRequest = {
       name: this.form.controls.name.value.trim(),
-      permissions: this.buildPermissionsPayload()
+      permissions: this.buildPermissionsPayload(),
+      companyOid: this.getCompanyOid()
     };
 
     this.rolesService.updateRole(roleId, payload).subscribe({
@@ -245,6 +251,20 @@ export class RoleDialogComponent {
         this.notifications.error(extractApiErrorMessage(error, this.labels.updateError));
       }
     });
+  }
+
+  /**
+   * Resolves the company the role belongs to: the root selection, or none for
+   * company users whose session company applies.
+   *
+   * @returns Company identifier or undefined.
+   */
+  private getCompanyOid(): string | undefined {
+    if (this.permissionService.isRoot()) {
+      const selected = this.companySelectionService.companyOid();
+      return selected && selected.length > 0 ? selected : undefined;
+    }
+    return undefined;
   }
 
   private buildPermissionsPayload(): RolePermissionPayload[] {

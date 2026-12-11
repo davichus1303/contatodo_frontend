@@ -224,7 +224,7 @@ export class UserFormDialogComponent {
   private loadRoles(): void {
     this.isLoadingRoles = true;
 
-    this.rolesService.getRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.rolesService.getRoles(this.scopedCompanyOid()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.roles = response.data ?? [];
         this.isLoadingRoles = false;
@@ -269,7 +269,7 @@ export class UserFormDialogComponent {
   private loadBranches(): void {
     this.isLoadingBranches = true;
 
-    this.branchesService.getBranches(this.branchCompanyOid()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.branchesService.getBranches(this.scopedCompanyOid()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.branches = response.data ?? [];
         this.updateBranchValidators();
@@ -285,11 +285,11 @@ export class UserFormDialogComponent {
   }
 
   /**
-   * Resolves the company whose branches the select offers.
+   * Resolves the company that scopes the form's catalogs.
    *
    * @returns Company identifier supplied by the caller or carried by the edited user.
    */
-  private branchCompanyOid(): string | undefined {
+  private scopedCompanyOid(): string | undefined {
     return this.data.companyOid ?? this.user?.companyOid ?? undefined;
   }
 

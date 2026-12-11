@@ -5,6 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule, MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -24,6 +26,10 @@ import { RoleDialogComponent } from './role-dialog/role-dialog.component';
 import { RoleDialogData, RoleDialogLabels } from '@shared/interfaces/role-dialog.interfaces';
 import { ModulesNavigationComponent } from '../../layout/modules-navigation/modules-navigation.component';
 import { PermissionDirective } from '@shared/directives/permission.directive';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
+import { CompaniesService } from '@core/application/companies/companies.service';
+import { Company } from '@core/domain/models/company.model';
 
 interface RoleView extends Role {
   displayModules: string[];
@@ -40,6 +46,8 @@ interface RoleView extends Role {
     MatDialogModule,
     MatIconModule,
     MatInputModule,
+    MatFormFieldModule,
+    MatSelectModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     ModulesNavigationComponent,
@@ -54,6 +62,9 @@ export class RolesComponent {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly companySelectionService = inject(CompanySelectionService);
+  private readonly permissionService = inject(PermissionService);
+  private readonly companiesService = inject(CompaniesService);
   readonly i18nService = inject(I18nService);
 
   readonly searchControl = new FormControl<string>('');
@@ -62,6 +73,10 @@ export class RolesComponent {
   readonly isLoading = signal<boolean>(false);
   readonly updatingIds = signal<Set<string>>(new Set());
   readonly deletingIds = signal<Set<string>>(new Set());
+  readonly companies = signal<Company[]>([]);
+  readonly companyOid = signal<string | null>(null);
+
+  readonly canSelectCompany = this.permissionService.isRoot();
 
   readonly filteredRoles = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -82,18 +97,59 @@ export class RolesComponent {
       .subscribe((value: string | null) => {
         this.searchTerm.set(value?.trim().toLowerCase() ?? '');
       });
-    this.loadRoles();
+    this.init();
+  }
+
+  private init(): void {
+    this.companyOid.set(this.companySelectionService.companyOid());
+    if (this.canSelectCompany) {
+      this.loadCompanies();
+      if (this.companyOid()) {
+        this.loadRoles();
+      }
+    } else {
+      this.loadRoles();
+    }
+  }
+
+  private loadCompanies(): void {
+    this.companiesService.getActiveCompanies().subscribe({
+      next: (response: ApiResponse<Company[]>) => {
+        this.companies.set(response.data ?? []);
+      },
+      error: () => {
+        this.notifications.error(this.i18nService.translate('ROLES.MESSAGES.ERROR_LOADING_COMPANIES'));
+      }
+    });
+  }
+
+  onCompanySelected(companyOid: string | null): void {
+    this.companyOid.set(companyOid);
+    this.companySelectionService.select(companyOid);
+    if (companyOid || !this.canSelectCompany) {
+      this.loadRoles();
+    } else {
+      this.roles.set([]);
+    }
+  }
+
+  isCreateDisabled(): boolean {
+    return this.canSelectCompany && !this.companyOid();
   }
 
   loadRoles(): void {
     if (this.isLoading()) {
       return;
     }
+    if (this.canSelectCompany && !this.companyOid()) {
+      return;
+    }
 
     this.isLoading.set(true);
+    const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
 
     forkJoin({
-      roles: this.rolesService.getRoles(),
+      roles: this.rolesService.getRoles(companyOid),
       modules: this.rolesService.getModules()
     }).subscribe({
       next: (responses: {
@@ -300,7 +356,7 @@ export class RolesComponent {
     const newStatus = !role.isActive;
     this.updatingIds.update((ids) => addPendingId(ids, role.id));
 
-    const request: UpdateRoleRequest = { isActive: newStatus };
+    const request: UpdateRoleRequest = { isActive: newStatus, companyOid: this.companyOid() ?? undefined };
 
     this.rolesService.updateRole(role.id, request).subscribe({
       next: (response) => {
@@ -325,7 +381,7 @@ export class RolesComponent {
   private deleteRole(role: RoleView): void {
     this.deletingIds.update((ids) => addPendingId(ids, role.id));
 
-    this.rolesService.deleteRole(role.id).subscribe({
+    this.rolesService.deleteRole(role.id, this.companyOid() ?? undefined).subscribe({
       next: (response) => {
         this.notifications.success(response.message ?? this.i18nService.translate('ROLES.MESSAGES.DELETE_SUCCESS'));
         this.deletingIds.update((ids) => removePendingId(ids, role.id));
