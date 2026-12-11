@@ -30,8 +30,8 @@ export class RolesService {
    *
    * @returns Observable with API response containing all roles.
    */
-  getRoles(): Observable<ApiResponse<Role[]>> {
-    return this.http.get<ApiResponse<unknown>>(this.apiUrl).pipe(
+  getRoles(companyOid?: string): Observable<ApiResponse<Role[]>> {
+    return this.http.get<ApiResponse<unknown>>(this.apiUrl, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, mapRoles(response.data)))
     );
   }
@@ -80,8 +80,18 @@ export class RolesService {
    * @param id Role identifier.
    * @returns Observable with the API response of the deletion.
    */
-  deleteRole(id: string): Observable<ApiResponse<unknown>> {
-    return this.http.delete<ApiResponse<unknown>>(`${this.apiUrl}/${id}`);
+  deleteRole(id: string, companyOid?: string): Observable<ApiResponse<unknown>> {
+    return this.http.delete<ApiResponse<unknown>>(`${this.apiUrl}/${id}`, this.companyOptions(companyOid));
+  }
+
+  /**
+   * Builds the optional company query parameter.
+   *
+   * @param companyOid Company identifier, or undefined for a session-scoped call.
+   * @returns Request options with the company parameter when present.
+   */
+  private companyOptions(companyOid?: string): { params?: { companyOid: string } } {
+    return companyOid ? { params: { companyOid } } : {};
   }
 
   /**

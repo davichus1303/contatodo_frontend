@@ -57,7 +57,19 @@ describe('RolesService', () => {
 
     service.getRoles().subscribe();
 
-    expect(httpMock.get).toHaveBeenCalledWith(ROLES_URL);
+    expect(httpMock.get).toHaveBeenCalledWith(ROLES_URL, {});
+  });
+
+  it('should forward the company parameter on reads and delete', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [] }));
+    httpMock.delete.and.returnValue(of({ status: 200, message: 'OK', data: null }));
+
+    service.getRoles('company-1').subscribe();
+    service.deleteRole('r1', 'company-1').subscribe();
+
+    const expected = { params: { companyOid: 'company-1' } };
+    expect(httpMock.get).toHaveBeenCalledWith(ROLES_URL, expected);
+    expect(httpMock.delete).toHaveBeenCalledWith(`${ROLES_URL}/r1`, expected);
   });
 
   it('should deliver mapped domain roles', () => {
@@ -129,6 +141,6 @@ describe('RolesService', () => {
 
     service.deleteRole('r1').subscribe();
 
-    expect(httpMock.delete).toHaveBeenCalledWith(`${ROLES_URL}/r1`);
+    expect(httpMock.delete).toHaveBeenCalledWith(`${ROLES_URL}/r1`, {});
   });
 });

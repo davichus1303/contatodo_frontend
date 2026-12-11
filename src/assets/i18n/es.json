@@ -448,6 +448,7 @@
   "ROLES": {
     "TITLE": "Roles",
     "SUBTITLE": "Gestiona los roles del sistema",
+    "SELECT_COMPANY": "Selecciona una compañía",
     "NEW_ROLE": "Nuevo Rol",
     "SEARCH": {
       "LABEL": "Buscar",
@@ -503,7 +504,8 @@
       "UPDATE_SUCCESS": "Rol actualizado exitosamente",
       "UPDATE_ERROR": "Error actualizando el rol",
       "DELETE_SUCCESS": "Rol eliminado exitosamente",
-      "DELETE_ERROR": "Error eliminando el rol"
+      "DELETE_ERROR": "Error eliminando el rol",
+      "ERROR_LOADING_COMPANIES": "Error cargando compañías"
     }
   },
   "USERS": {
