@@ -47,18 +47,18 @@ import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { SALES_CONSTANTS } from '@shared/constants/sales.constants';
 import {
-  buildOfferText,
+  buildOfferProductText,
+  buildOfferTierTexts,
+  buildPromotionText,
   calculateLineTotal,
   findApplicableOffer,
-  formatMoneyValue,
-  formatNumber,
   roundMoney
 } from '../sale-pricing.utils';
 
 /**
  * A product line being assembled on the new sale page.
  */
-interface SaleLineDraft {
+export interface SaleLineDraft {
   readonly product: Product;
   readonly quantity: number;
   readonly unitOfMeasureOid: string;
@@ -527,32 +527,38 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Returns the promotion label of a line, when an offer applies.
+   * Returns the promotion label of the tier applied to a line.
    *
    * @param line Sale line.
-   * @returns Promotion label or an empty string.
+   * @returns Promotion label or an empty string when no tier applies.
    */
   promotionFor(line: SaleLineDraft): string {
     const offer = findApplicableOffer(line.offers, line.quantity);
-    return offer ? `${formatNumber(offer.quantity)} x ${formatMoneyValue(offer.price)}$` : '';
+    const template = this.i18nService.translate('sales.promotionText');
+    return offer ? buildPromotionText(template, offer) : '';
   }
 
   /**
-   * Builds the offers box lines for every product with offers.
+   * Builds the offers box line of every product with offers.
+   *
+   * <p>Every tier of the product is shown, ordered by quantity ascending, so
+   * the operator can see the full pricing progression instead of only the
+   * highest tier.</p>
    *
    * @returns Offer descriptions.
    */
   offerTexts(): string[] {
-    const template = this.i18nService.translate('sales.offerText');
+    const productTemplate = this.i18nService.translate('sales.offerText');
+    const tierTemplate = this.i18nService.translate('sales.offerTier');
 
     return this.lines()
       .filter((line) => line.offers.length > 0)
-      .map((line) => {
-        const best = line.offers.reduce((current, offer) =>
-          offer.quantity > current.quantity ? offer : current
-        );
-        return buildOfferText(template, line.product.name, best, line.unitOfMeasureName);
-      });
+      .map((line) => buildOfferProductText(
+        productTemplate,
+        line.product.name,
+        buildOfferTierTexts(tierTemplate, line.offers, line.unitOfMeasureName),
+        SALES_CONSTANTS.OFFERS.TIER_SEPARATOR
+      ));
   }
 
   /**

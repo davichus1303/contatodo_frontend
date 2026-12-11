@@ -14,6 +14,10 @@ export const SALES_CONSTANTS = {
     DEBOUNCE_MS: 300,
     MAX_NAME_RESULTS: 3
   },
+  // Offer presentation
+  OFFERS: {
+    TIER_SEPARATOR: ' · '
+  },
   // Sale domain model invariants backed by the transport payload contract.
   // The backend reports the owning user under `byUserOid`, tolerating the
   // legacy `userOid` alias on reads.
