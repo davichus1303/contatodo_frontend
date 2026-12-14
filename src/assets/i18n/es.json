@@ -201,6 +201,7 @@
       "STOCK": "Stock",
       "PACK_SIZE": "Unidades por paquete",
       "CODE": "Código",
+      "BARCODE": "Código de barras",
       "REAL_COST": "Costo real",
       "UNIT_PUBLIC_COST": "Precio público",
       "UNITS": "Unidades de medida",
@@ -213,6 +214,7 @@
     "FORM": {
       "NAME": "Nombre",
       "DESCRIPTION": "Descripción",
+      "BARCODE": "Código de barras",
       "STOCK": "Stock",
       "REAL_COST": "Costo real",
       "UNIT_REAL_COST": "Costo unitario",

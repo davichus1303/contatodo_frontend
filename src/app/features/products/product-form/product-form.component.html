@@ -14,6 +14,11 @@
         <input matInput formControlName="name" />
       </mat-form-field>
 
+      <mat-form-field appearance="outline">
+        <mat-label>{{ i18nService.translate('PRODUCTS.FORM.BARCODE') }}</mat-label>
+        <input matInput formControlName="barcode" />
+      </mat-form-field>
+
       <app-unit-of-measure-select
         formControlName="unitOfMeasures"
         [units]="units()"
@@ -55,7 +60,7 @@
           <mat-label>{{ i18nService.translate('PRODUCTS.FORM.PACK_SIZE') }}</mat-label>
           <input matInput type="number" min="1" step="1" formControlName="packSize" />
           <mat-hint>{{ i18nService.translate('PRODUCTS.FORM.PACK_SIZE_HINT') }}</mat-hint>
-          @if (formGroup?.get('packSize')?.invalid && formGroup?.get('packSize')?.touched) {
+          @if (isPackSizeInvalid()) {
             <mat-error>{{ i18nService.translate('PRODUCTS.FORM.PACK_SIZE_INVALID') }}</mat-error>
           }
         </mat-form-field>

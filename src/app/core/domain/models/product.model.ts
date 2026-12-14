@@ -20,6 +20,11 @@ export const PRODUCT_NAME_MAX_LENGTH = 100;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 500;
 
 /**
+ * Maximum accepted length for a product barcode (mirrors backend constraint).
+ */
+export const PRODUCT_BARCODE_MAX_LENGTH = 64;
+
+/**
  * Resolved unit of measure attached to a product.
  *
  * <p>Only the available-products endpoint includes this detail, and it is
@@ -56,6 +61,7 @@ export interface Product {
   readonly packSize?: number;
   readonly stock: number;
   readonly code: string;
+  readonly barcode?: string;
   readonly realCost: number;
   readonly unitRealCost: number;
   readonly unitPublicCost: number;
@@ -100,7 +106,7 @@ export function createProduct(raw: unknown): Result<Product, readonly DomainErro
     }
   }
 
-  for (const field of ['description', 'code'] as const) {
+  for (const field of ['description', 'code', 'barcode'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
       errors.push(domainError(field, `Product ${field} must be a string when present.`));
@@ -140,6 +146,7 @@ export function createProduct(raw: unknown): Result<Product, readonly DomainErro
     packSize: optionalNumber(raw['packSize']),
     stock: raw['stock'] as number,
     code: optionalString(raw['code']) ?? '',
+    barcode: optionalString(raw['barcode']),
     realCost: (raw['realCost'] === null || raw['realCost'] === undefined ? 0 : raw['realCost']) as number,
     unitRealCost: (raw['unitRealCost'] === null || raw['unitRealCost'] === undefined ? 0 : raw['unitRealCost']) as number,
     unitPublicCost: (raw['unitPublicCost'] === null || raw['unitPublicCost'] === undefined ? 0 : raw['unitPublicCost']) as number,

@@ -91,6 +91,9 @@
                 <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.PACK_SIZE') }}</strong> {{ product.packSize }}</span>
               }
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.CODE') }}</strong> {{ product.code }}</span>
+              @if (product.barcode) {
+                <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.BARCODE') }}</strong> {{ product.barcode }}</span>
+              }
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.REAL_COST') }}</strong> {{ product.realCost }}</span>
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.UNIT_PUBLIC_COST') }}</strong> {{ product.unitPublicCost }}</span>
             </div>

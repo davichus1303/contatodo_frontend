@@ -246,6 +246,55 @@ describe('ProductFormComponent', () => {
     expect(component.hasPackUnitSelected()).toBeTrue();
   });
 
+  it('should emit the trimmed barcode in the payload', () => {
+    createForm(null, false);
+    const form = component.form();
+    form?.patchValue({
+      name: 'Empanada',
+      description: 'Baked pastry',
+      barcode: '  7501234567890  ',
+      unitOfMeasures: ['uom-lt'],
+      stock: 5,
+      realCost: 2,
+      unitRealCost: 2,
+      unitPublicCost: 6
+    });
+
+    let emitted: ProductFormPayload | undefined;
+    component.formSubmit.subscribe((payload) => (emitted = payload));
+    component.submit();
+
+    expect(emitted?.barcode).toBe('7501234567890');
+  });
+
+  it('should emit an empty barcode when the field is cleared', () => {
+    createForm({ ...product, barcode: '7501234567890' }, true);
+    component.form()?.patchValue({ barcode: '' });
+
+    let emitted: ProductFormPayload | undefined;
+    component.formSubmit.subscribe((payload) => (emitted = payload));
+    component.submit();
+
+    expect(emitted?.barcode).toBe('');
+  });
+
+  it('should initialize the barcode from the edited product', () => {
+    createForm({ ...product, barcode: '7501234567890' }, true);
+
+    expect(component.form()?.value.barcode).toBe('7501234567890');
+  });
+
+  it('should reject a barcode longer than the backend limit', () => {
+    createForm(null, false);
+    const form = component.form();
+
+    form?.patchValue({ barcode: 'x'.repeat(65) });
+    expect(form?.controls['barcode'].invalid).toBeTrue();
+
+    form?.patchValue({ barcode: 'x'.repeat(64) });
+    expect(form?.controls['barcode'].valid).toBeTrue();
+  });
+
   it('should initialize the branch assignments from the edited product', () => {
     createForm(
       {
