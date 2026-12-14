@@ -44,6 +44,7 @@ describe('ProductsComponent', () => {
       packSize: 12,
       stock: 500,
       code: 'P001',
+      barcode: '7501234567890',
       realCost: 8,
       unitRealCost: 8,
       unitPublicCost: 15,
@@ -219,6 +220,14 @@ describe('ProductsComponent', () => {
       flushProducts(sampleProducts);
 
       expect(fixture.nativeElement.textContent).toContain('PRODUCTS.CARDS.PACK_SIZE');
+    });
+
+    it('should render the barcode when the product declares one', () => {
+      createComponent();
+      flushProducts(sampleProducts);
+
+      expect(fixture.nativeElement.textContent).toContain('PRODUCTS.CARDS.BARCODE');
+      expect(fixture.nativeElement.textContent).toContain('7501234567890');
     });
 
     it('should render only the branches where the product has stock', () => {

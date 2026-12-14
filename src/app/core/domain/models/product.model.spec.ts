@@ -1,4 +1,4 @@
-import { createProduct, PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from './product.model';
+import { createProduct, PRODUCT_BARCODE_MAX_LENGTH, PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from './product.model';
 
 const validProduct = {
   id: 'p1',
@@ -132,6 +132,35 @@ describe('createProduct', () => {
       if (!result.ok) {
         expect(result.error.map((currentError) => currentError.field)).toContain('packSize');
       }
+    }
+  });
+
+  it('should map a trimmed barcode when present', () => {
+    const result = createProduct({ ...validProduct, barcode: '  7501234567890  ' });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.barcode).toBe('7501234567890');
+    }
+  });
+
+  it('should leave the barcode undefined when absent or blank', () => {
+    for (const barcode of [undefined, null, '', '   ']) {
+      const result = createProduct({ ...validProduct, barcode });
+
+      expect(result.ok).toBeTrue();
+      if (result.ok) {
+        expect(result.value.barcode).toBeUndefined();
+      }
+    }
+  });
+
+  it('should reject a barcode that is not a string', () => {
+    const result = createProduct({ ...validProduct, barcode: 7501234567890 });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('barcode');
     }
   });
 
@@ -281,5 +310,6 @@ describe('createProduct', () => {
   it('should expose backend length constraints for forms', () => {
     expect(PRODUCT_NAME_MAX_LENGTH).toBe(100);
     expect(PRODUCT_DESCRIPTION_MAX_LENGTH).toBe(500);
+    expect(PRODUCT_BARCODE_MAX_LENGTH).toBe(64);
   });
 });

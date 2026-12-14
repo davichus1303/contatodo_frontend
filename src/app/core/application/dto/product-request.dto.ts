@@ -16,6 +16,7 @@ export interface ProductFormPayload {
   packSize?: number;
   stock: number;
   code?: string;
+  barcode?: string;
   realCost: number;
   unitRealCost: number;
   unitPublicCost: number;

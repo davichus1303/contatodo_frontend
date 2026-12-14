@@ -7,7 +7,7 @@ import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Product, ProductBranch } from '@core/domain/models/product.model';
-import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '@core/domain/models/product.model';
+import { PRODUCT_BARCODE_MAX_LENGTH, PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '@core/domain/models/product.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
@@ -154,6 +154,7 @@ export class ProductFormComponent implements OnInit, OnChanges {
     const form = this.formBuilder.group({
       name: [this.product?.name ?? '', [Validators.required, Validators.maxLength(PRODUCT_NAME_MAX_LENGTH)]],
       description: [this.product?.description ?? '', [Validators.required, Validators.maxLength(PRODUCT_DESCRIPTION_MAX_LENGTH)]],
+      barcode: [this.product?.barcode ?? '', [Validators.maxLength(PRODUCT_BARCODE_MAX_LENGTH)]],
       unitOfMeasures: [this.product?.unitOfMeasures ?? [], unitValidators],
       packSize: [this.product?.packSize ?? null],
       stock: [this.product?.stock ?? 0, [Validators.required, Validators.min(0)]],
@@ -268,6 +269,7 @@ export class ProductFormComponent implements OnInit, OnChanges {
     const payload: ProductFormPayload = {
       name: form.value.name,
       description: form.value.description,
+      barcode: (form.value.barcode ?? '').trim(),
       unitOfMeasures: [...(form.value.unitOfMeasures ?? [])],
       stock: Number(form.value.stock),
       realCost: Number(form.value.realCost),
@@ -324,6 +326,16 @@ export class ProductFormComponent implements OnInit, OnChanges {
 
   get formGroup(): FormGroup | null {
     return this.form();
+  }
+
+  /**
+   * Whether the pack size control shows a validation error.
+   *
+   * @returns True when the control is invalid and already touched.
+   */
+  isPackSizeInvalid(): boolean {
+    const packSize = this.form()?.controls['packSize'];
+    return !!packSize && packSize.invalid && packSize.touched;
   }
 
   get title(): string {
