@@ -27,7 +27,7 @@ import { PermissionDirective } from '@shared/directives/permission.directive';
 import { addPendingId, removePendingId } from '@shared/utils/pending-ids.utils';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
 import { BranchDialogComponent } from './branch-dialog/branch-dialog.component';
-import { BranchDeleteDialogComponent } from './branch-delete-dialog/branch-delete-dialog.component';
+import { DeleteDialogComponent, DeleteDialogData } from '@shared/components/delete-dialog/delete-dialog.component';
 
 @Component({
   selector: 'app-branch-catalog',
@@ -178,9 +178,19 @@ export class BranchCatalogComponent implements OnDestroy {
   }
 
   openDeleteDialog(branch: Branch): void {
-    const dialogRef = this.dialog.open(BranchDeleteDialogComponent, {
+    const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '380px',
-      data: { branch, companyOid: this.canSelectCompany ? this.companyOid() : null }
+      data: {
+        titleKey: 'BRANCH_CATALOG.DELETE_DIALOG.TITLE',
+        messageKey: 'BRANCH_CATALOG.DELETE_DIALOG.MESSAGE',
+        entityName: branch.name,
+        cancelKey: 'BRANCH_CATALOG.DELETE_DIALOG.CANCEL',
+        confirmKey: 'BRANCH_CATALOG.DELETE_DIALOG.DELETE',
+        successMessageKey: 'BRANCH_CATALOG.MESSAGES.DELETED',
+        errorMessageKey: 'BRANCH_CATALOG.MESSAGES.ERROR_DELETING',
+        deleteFn: () => this.branchesService.deleteBranch(branch.id, companyOid)
+      } satisfies DeleteDialogData
     });
 
     dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe((deleted: boolean | undefined) => {
