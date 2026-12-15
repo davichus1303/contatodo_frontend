@@ -8,6 +8,7 @@ import { NewAcquisitionComponent } from './features/acquisitions/new-acquisition
 import { AcquisitionTypeCatalogComponent } from './features/acquisition-type-catalog/acquisition-type-catalog.component';
 import { UnitOfMeasureCatalogComponent } from './features/unit-of-measure-catalog/unit-of-measure-catalog.component';
 import { BranchCatalogComponent } from './features/branch-catalog/branch-catalog.component';
+import { PaymentMethodCatalogComponent } from './features/payment-method-catalog/payment-method-catalog.component';
 import { DealsCatalogComponent } from './features/deals-catalog/deals-catalog.component';
 import { RolesComponent } from './features/roles/roles.component';
 import { UsersComponent } from './features/users/users.component';
@@ -77,6 +78,12 @@ export const routes: Routes = [
     component: BranchCatalogComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/branch' } }
+  },
+  {
+    path: 'payment-method-catalog',
+    component: PaymentMethodCatalogComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/payment-method-catalog' } }
   },
   {
     path: 'deals-catalog',

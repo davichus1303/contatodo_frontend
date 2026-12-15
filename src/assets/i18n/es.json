@@ -761,6 +761,70 @@
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la sucursal seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la sucursal seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
   },
+  "PAYMENT_METHOD_CATALOG": {
+    "TITLE": "Métodos de pago",
+    "SUBTITLE": "Administración de métodos de pago",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "NEW_BUTTON": "Nuevo método de pago",
+    "SEARCH": {
+      "LABEL": "Buscar",
+      "PLACEHOLDER": "Buscar por nombre o descripción"
+    },
+    "EMPTY_STATE": "No hay métodos de pago registrados",
+    "NOT_AVAILABLE": "No registrado",
+    "STATUS": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "TOGGLE_STATUS": "Cambiar estado",
+      "ACTIVATE": "Activar",
+      "DEACTIVATE": "Desactivar",
+      "CANCEL": "Cancelar"
+    },
+    "DIALOG": {
+      "CREATE_TITLE": "Nuevo método de pago",
+      "EDIT_TITLE": "Editar método de pago",
+      "NAME": "Nombre",
+      "NAME_PLACEHOLDER": "Ej. Efectivo",
+      "NAME_REQUIRED": "El nombre es requerido",
+      "DESCRIPTION": "Descripción",
+      "DESCRIPTION_PLACEHOLDER": "Ej. Pago en efectivo",
+      "CANCEL": "Cancelar",
+      "CREATE": "Crear",
+      "SAVE": "Guardar"
+    },
+    "DELETE_DIALOG": {
+      "TITLE": "Eliminar método de pago",
+      "MESSAGE": "¿Está seguro que desea eliminar este método de pago?",
+      "CANCEL": "Cancelar",
+      "DELETE": "Eliminar"
+    },
+    "CONFIRMATION": {
+      "TITLE": "Confirmar cambios",
+      "MESSAGE": "¿Está seguro que desea guardar los cambios?",
+      "CANCEL": "Cancelar",
+      "CONFIRM": "Confirmar"
+    },
+    "MESSAGES": {
+      "CREATED": "Método de pago creado correctamente",
+      "UPDATED": "Método de pago actualizado correctamente",
+      "DELETED": "Método de pago eliminado correctamente",
+      "STATUS_UPDATED": "Estado actualizado correctamente",
+      "ERROR_LOADING": "Error al cargar métodos de pago",
+      "ERROR_LOADING_COMPANIES": "Error al cargar compañías",
+      "ERROR_CREATING": "Error al crear el método de pago",
+      "ERROR_UPDATING": "Error al actualizar el método de pago",
+      "ERROR_DELETING": "Error al eliminar el método de pago",
+      "ERROR_UPDATING_STATUS": "Error al actualizar el estado"
+    },
+    "CONFIRM_ACTIVATE_TITLE": "Activar método de pago",
+    "CONFIRM_DEACTIVATE_TITLE": "Desactivar método de pago",
+    "CONFIRM_ACTIVATE_MESSAGE": "Se activará el método de pago seleccionado y podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará el método de pago seleccionado y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
   "DEALS_CATALOG": {
     "TITLE": "Ofertas",
     "SUBTITLE": "Administración de ofertas",
