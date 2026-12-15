@@ -27,7 +27,7 @@ import { PermissionDirective } from '@shared/directives/permission.directive';
 import { addPendingId, removePendingId } from '@shared/utils/pending-ids.utils';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
 import { PaymentMethodDialogComponent } from './payment-method-dialog/payment-method-dialog.component';
-import { PaymentMethodDeleteDialogComponent } from './payment-method-delete-dialog/payment-method-delete-dialog.component';
+import { DeleteDialogComponent, DeleteDialogData } from '@shared/components/delete-dialog/delete-dialog.component';
 
 @Component({
   selector: 'app-payment-method-catalog',
@@ -176,9 +176,19 @@ export class PaymentMethodCatalogComponent implements OnDestroy {
   }
 
   openDeleteDialog(paymentMethod: PaymentMethod): void {
-    const dialogRef = this.dialog.open(PaymentMethodDeleteDialogComponent, {
+    const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '380px',
-      data: { paymentMethod, companyOid: this.canSelectCompany ? this.companyOid() : null }
+      data: {
+        titleKey: 'PAYMENT_METHOD_CATALOG.DELETE_DIALOG.TITLE',
+        messageKey: 'PAYMENT_METHOD_CATALOG.DELETE_DIALOG.MESSAGE',
+        entityName: paymentMethod.name,
+        cancelKey: 'PAYMENT_METHOD_CATALOG.DELETE_DIALOG.CANCEL',
+        confirmKey: 'PAYMENT_METHOD_CATALOG.DELETE_DIALOG.DELETE',
+        successMessageKey: 'PAYMENT_METHOD_CATALOG.MESSAGES.DELETED',
+        errorMessageKey: 'PAYMENT_METHOD_CATALOG.MESSAGES.ERROR_DELETING',
+        deleteFn: () => this.paymentMethodsService.deletePaymentMethod(paymentMethod.id, companyOid)
+      } satisfies DeleteDialogData
     });
 
     dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe((deleted: boolean | undefined) => {

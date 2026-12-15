@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { BranchCatalogComponent } from './branch-catalog.component';
 import { BranchDialogComponent } from './branch-dialog/branch-dialog.component';
-import { BranchDeleteDialogComponent } from './branch-delete-dialog/branch-delete-dialog.component';
+import { DeleteDialogComponent } from '@shared/components/delete-dialog/delete-dialog.component';
 import { BranchesService } from '@core/application/branches/branches.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
@@ -177,9 +177,11 @@ describe('BranchCatalogComponent', () => {
 
     component.openDeleteDialog(branch);
 
-    expect(dialogOpenSpy.calls.mostRecent().args[0]).toBe(BranchDeleteDialogComponent);
-    expect(dialogOpenSpy.calls.mostRecent().args[1].data.branch).toBe(branch);
-    expect(dialogOpenSpy.calls.mostRecent().args[1].data.companyOid).toBeNull();
+    expect(dialogOpenSpy.calls.mostRecent().args[0]).toBe(DeleteDialogComponent);
+    const data = dialogOpenSpy.calls.mostRecent().args[1].data;
+    expect(data.entityName).toBe(branch.name);
+    expect(data.titleKey).toBe('BRANCH_CATALOG.DELETE_DIALOG.TITLE');
+    expect(typeof data.deleteFn).toBe('function');
     expect(getBranchesSpy).toHaveBeenCalledTimes(1);
   });
 
