@@ -17,10 +17,10 @@ jobs:
 
     env:
       REGISTRY_IMAGE: ghcr.io/davichus1303/contatodo_frontend/contatodo-web
-      EC2_APP_DIR: ${{ vars.EC2_APP_DIR || '/opt/contatodo-web' }}
-      SSH_HOST: ${{ vars.SSH_HOST || secrets.SSH_HOST }}
-      SSH_USER: ${{ vars.SSH_USER || secrets.SSH_USER }}
-      SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT }}
+      EC2_APP_DIR: ${{ secrets.EC2_APP_DIR || '/opt/contatodo-web' }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
 
     steps:
       - name: Checkout code
@@ -40,13 +40,16 @@ jobs:
         shell: bash
         env:
           DEPLOY_IMAGE: ${{ steps.image.outputs.image_ref }}
-          BACKEND_URL: ${{ vars.BACKEND_URL || secrets.BACKEND_URL }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_UPSTREAM: ${{ secrets.BACKEND_UPSTREAM || '10.0.0.168:8080' }}
         run: |
           echo "BACKEND_URL value: $BACKEND_URL"
+          echo "BACKEND_UPSTREAM value: $BACKEND_UPSTREAM"
           mkdir -p .deploy-out
           {
             printf 'CONTATODO_WEB_IMAGE=%s\n' "$DEPLOY_IMAGE"
             printf 'BACKEND_URL=%s\n' "$BACKEND_URL"
+            printf 'BACKEND_UPSTREAM=%s\n' "$BACKEND_UPSTREAM"
           } > .deploy-out/contatodo-web.env
           chmod 755 .deploy-out
           chmod 644 .deploy-out/contatodo-web.env
