@@ -53,6 +53,52 @@ describe('mapSales', () => {
     }
   });
 
+  it('should preserve the payment methods returned in the payload', () => {
+    const result = mapSales([
+      {
+        ...validSale,
+        paymentMethods: [
+          { oid: ' pm-cash ', name: ' Efectivo ', amount: 30 },
+          { oid: 'pm-card', name: 'Tarjeta', amount: 0 }
+        ]
+      }
+    ]);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value[0].paymentMethods).toEqual([
+        { oid: 'pm-cash', name: 'Efectivo', amount: 30 },
+        { oid: 'pm-card', name: 'Tarjeta', amount: 0 }
+      ]);
+    }
+  });
+
+  it('should omit payment methods when the payload does not include them', () => {
+    const result = mapSales([validSale]);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value[0].paymentMethods).toBeUndefined();
+    }
+  });
+
+  it('should fail with a paymentMethods violation when an amount is invalid', () => {
+    const result = mapSales([
+      {
+        ...validSale,
+        paymentMethods: [
+          { oid: 'pm-cash', name: 'Efectivo', amount: 30 },
+          { oid: 'pm-card', name: 'Tarjeta', amount: -1 }
+        ]
+      }
+    ]);
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((error) => error.field)).toContain('sales[0].paymentMethods');
+    }
+  });
+
   it('should fail with the offending index when an element is invalid', () => {
     const result = mapSales([validSale, { ...validSale, id: '' }]);
 

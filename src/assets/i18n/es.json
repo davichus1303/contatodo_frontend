@@ -73,7 +73,13 @@
     "errorLoadingBranches": "Error cargando las sucursales",
     "offerText": "{{name}}: {{tiers}}",
     "offerTier": "desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)",
-    "promotionText": "{{quantity}} × ${{price}} (${{unitPrice}}/u.)"
+    "promotionText": "{{quantity}} × ${{price}} (${{unitPrice}}/u.)",
+    "paymentMethodsTitle": "Métodos de pago",
+    "paymentMethodsEmpty": "No hay métodos de pago disponibles",
+    "paymentAmount": "Cantidad",
+    "paymentAmountMismatch": "La suma de las cantidades asignadas a los métodos de pago debe igualar el total de la venta",
+    "errorLoadingPaymentMethods": "Error cargando los métodos de pago",
+    "paymentSum": "Suma asignada"
   },
   "toolbar": {
     "logout": "Cerrar sesión"

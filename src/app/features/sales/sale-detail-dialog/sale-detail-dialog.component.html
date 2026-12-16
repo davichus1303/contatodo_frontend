@@ -39,6 +39,20 @@
       <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
     </table>
 
+    <section class="payment-methods-box" *ngIf="data.sale.paymentMethods?.length">
+      <h2 class="payment-methods-title">
+        {{ i18nService.translate('sales.paymentMethodsTitle') }}
+      </h2>
+
+      <div class="payment-method-row" *ngFor="let pm of data.sale.paymentMethods">
+        <span class="payment-method-name">
+          <mat-icon class="payment-method-icon" aria-hidden="true">attach_money</mat-icon>
+          {{ pm.name }}
+        </span>
+        <span class="payment-method-amount">{{ formatCurrency(pm.amount) }}</span>
+      </div>
+    </section>
+
     <div class="total-box">
       <span class="total-label">{{ i18nService.translate('sales.total') }}:</span>
       <span class="total-value">{{ formatCurrency(data.sale.totalSalePrice) }}</span>

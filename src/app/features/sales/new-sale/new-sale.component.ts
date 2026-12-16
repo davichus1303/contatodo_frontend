@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { Observable, catchError, debounceTime, map, of, switchMap } from 'rxjs';
@@ -30,6 +31,7 @@ import { CompanySelectionService } from '@core/application/companies/company-sel
 import { DealsService } from '@core/application/deals/deals.service';
 import { CreateSaleRequest } from '@core/application/dto/create-sale-request.dto';
 import { NotificationService } from '@core/application/notifications/notification.service';
+import { PaymentMethodsService } from '@core/application/payment-methods/payment-methods.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { extractApiErrorMessage } from '@core/application/ports/api-error';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
@@ -39,6 +41,7 @@ import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/
 import { Branch } from '@core/domain/models/branch.model';
 import { Company } from '@core/domain/models/company.model';
 import { Deal } from '@core/domain/models/deal.model';
+import { PaymentMethod } from '@core/domain/models/payment-method.model';
 import { Product } from '@core/domain/models/product.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { I18nService } from '@core/i18n/i18n.service';
@@ -88,6 +91,7 @@ export interface SaleLineDraft {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatSlideToggleModule,
     MatTableModule
   ],
   templateUrl: './new-sale.component.html',
@@ -101,6 +105,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   private readonly dealsService = inject(DealsService);
   private readonly companiesService = inject(CompaniesService);
   private readonly branchesService = inject(BranchesService);
+  private readonly paymentMethodsService = inject(PaymentMethodsService);
   private readonly companySelection = inject(CompanySelectionService);
   private readonly unitOfMeasureCatalog = inject(UnitOfMeasureCatalogService);
   private readonly permissionService = inject(PermissionService);
@@ -126,6 +131,9 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   readonly isSearching = signal<boolean>(false);
   readonly noSearchResults = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
+  readonly paymentMethods = signal<readonly PaymentMethod[]>([]);
+  readonly selectedPaymentMethodOids = signal<readonly string[]>([]);
+  readonly paymentAmounts = signal<Record<string, number>>({});
 
   readonly displayedColumns = GENERAL_CONSTANTS.TABLE_COLUMNS.SALE;
 
@@ -134,6 +142,33 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
 
   readonly total = computed(() =>
     roundMoney(this.lines().reduce((sum, line) => sum + line.partialPrice, 0))
+  );
+
+  /** Selected payment methods, kept in the order of the loaded catalog. */
+  readonly selectedPaymentMethods = computed(() =>
+    this.paymentMethods().filter((pm) => this.selectedPaymentMethodOids().includes(pm.id))
+  );
+
+  /** Sum of the amounts assigned to the selected payment methods. */
+  readonly paymentAmountsTotal = computed(() =>
+    roundMoney(
+      this.selectedPaymentMethods().reduce(
+        (sum, pm) => sum + this.paymentAmountFor(pm.id),
+        0
+      )
+    )
+  );
+
+  /** Whether the assigned amounts add up to the sale total. */
+  readonly paymentAmountsMatch = computed(
+    () =>
+      this.selectedPaymentMethodOids().length === 0 ||
+      Math.abs(this.paymentAmountsTotal() - this.total()) <= 0.01
+  );
+
+  /** Whether the operator must fix the amounts before saving. */
+  readonly paymentAmountsInvalid = computed(
+    () => this.selectedPaymentMethodOids().length > 0 && !this.paymentAmountsMatch()
   );
 
   /**
@@ -167,6 +202,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
     if (!this.canSelectCompany || this.companyOid()) {
       this.loadUnits();
       this.loadBranches();
+      this.loadPaymentMethods();
     }
 
     this.subscribeToSearch();
@@ -256,6 +292,29 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   }
 
   /**
+   * Loads the active, non-deleted payment methods available for the sale.
+   *
+   * <p>The catalog endpoint returns non-deleted methods regardless of their
+   * active flag, so inactive ones are discarded on the client side.</p>
+   */
+  private loadPaymentMethods(): void {
+    this.paymentMethodsService
+      .getPaymentMethods(this.companyOid() ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.paymentMethods.set(
+            (response.data ?? []).filter((pm) => !pm.isDelete && pm.isActive)
+          );
+        },
+        error: () => {
+          this.paymentMethods.set([]);
+          this.notifications.error(this.i18nService.translate('sales.errorLoadingPaymentMethods'));
+        }
+      });
+  }
+
+  /**
    * Handles a branch selection for the sale being assembled.
    *
    * @param branchOid Selected branch identifier, or null to clear it.
@@ -275,11 +334,13 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
     this.companySelection.select(companyOid);
     this.branchOid.set(this.sessionBranchOid);
     this.branches.set([]);
+    this.paymentMethods.set([]);
     this.resetSale();
     this.syncEntryControls();
     if (companyOid) {
       this.loadUnits();
       this.loadBranches();
+      this.loadPaymentMethods();
       // The search box only renders once a company is picked, so it can only
       // receive focus after the next change detection pass.
       setTimeout(() => this.searchInput()?.nativeElement.focus());
@@ -427,6 +488,9 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
         }
 
         this.quantityControl.setValue(1);
+        // The total changed, so previously assigned amounts are redistributed.
+        // This intentionally overwrites manual edits made before adding a product.
+        this.redistributePaymentAmounts();
       });
   }
 
@@ -572,6 +636,88 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   }
 
   /**
+   * Resolves the amount assigned to a payment method, defaulting to zero.
+   *
+   * @param oid Payment method identifier.
+   * @returns Assigned amount, or zero when none is recorded.
+   */
+  paymentAmountFor(oid: string): number {
+    return this.paymentAmounts()[oid] ?? 0;
+  }
+
+  /**
+   * Whether the given payment method is selected for the sale.
+   *
+   * @param oid Payment method identifier.
+   * @returns True when selected.
+   */
+  isSelected(oid: string): boolean {
+    return this.selectedPaymentMethodOids().includes(oid);
+  }
+
+  /**
+   * Selects or unselects a payment method, redistributing the amounts so they
+   * always add up to the current total.
+   *
+   * @param oid Payment method identifier.
+   * @param checked New toggle state.
+   */
+  togglePaymentMethod(oid: string, checked: boolean): void {
+    if (checked === this.isSelected(oid)) {
+      return;
+    }
+
+    const next = checked
+      ? [...this.selectedPaymentMethodOids(), oid]
+      : this.selectedPaymentMethodOids().filter((selected) => selected !== oid);
+
+    this.selectedPaymentMethodOids.set(next);
+    this.redistributePaymentAmounts();
+  }
+
+  /**
+   * Assigns an amount manually to a payment method without redistributing the
+   * others, so the operator's input is never overwritten while typing.
+   *
+   * @param oid Payment method identifier.
+   * @param value Raw input value.
+   */
+  onPaymentAmountChange(oid: string, value: string | number): void {
+    const parsed = Number(value);
+    const amount = Number.isFinite(parsed) && parsed > 0 ? roundMoney(parsed) : 0;
+    this.paymentAmounts.update((amounts) => ({ ...amounts, [oid]: amount }));
+  }
+
+  /**
+   * Splits the sale total among the selected payment methods.
+   *
+   * <p>Every method gets the rounded quotient except the first one, which takes
+   * the remainder so the sum is exactly the total even when the division has
+   * decimals.</p>
+   */
+  redistributePaymentAmounts(): void {
+    const oids = this.selectedPaymentMethodOids();
+
+    if (oids.length === 0) {
+      this.paymentAmounts.set({});
+      return;
+    }
+
+    const total = this.total();
+    if (oids.length === 1) {
+      this.paymentAmounts.set({ [oids[0]]: roundMoney(total) });
+      return;
+    }
+
+    const base = roundMoney(total / oids.length);
+    const amounts: Record<string, number> = {};
+    oids.forEach((oid, index) => {
+      amounts[oid] = index === 0 ? roundMoney(total - base * (oids.length - 1)) : base;
+    });
+    this.paymentAmounts.set(amounts);
+  }
+
+  /**
    * Opens the cancel confirmation. Confirming clears the in-progress sale;
    * dismissing the dialog leaves it untouched.
    */
@@ -616,6 +762,17 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
       return;
     }
 
+    if (this.selectedPaymentMethodOids().length > 0 && !this.paymentAmountsMatch()) {
+      this.notifications.error(this.i18nService.translate('sales.paymentAmountMismatch'));
+      return;
+    }
+
+    const paymentMethods = this.selectedPaymentMethods().map((pm) => ({
+      oid: pm.id,
+      name: pm.name,
+      amount: this.paymentAmountFor(pm.id)
+    }));
+
     const request: CreateSaleRequest = {
       products: this.lines().map((line) => ({
         productOid: line.product.id,
@@ -624,7 +781,8 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
         partialPrice: line.partialPrice
       })),
       companyOid: this.companyOid() ?? undefined,
-      branchOid: this.branchOid() ?? undefined
+      branchOid: this.branchOid() ?? undefined,
+      paymentMethods: paymentMethods.length > 0 ? paymentMethods : undefined
     };
 
     this.isSaving.set(true);
@@ -671,6 +829,8 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    */
   private resetSale(): void {
     this.lines.set([]);
+    this.selectedPaymentMethodOids.set([]);
+    this.paymentAmounts.set({});
     this.searchResults.set([]);
     this.noSearchResults.set(false);
     this.quantityControl.setValue(1);

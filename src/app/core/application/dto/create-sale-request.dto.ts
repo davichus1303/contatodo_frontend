@@ -9,6 +9,15 @@ export interface CreateSaleProductRequest {
 }
 
 /**
+ * Payment method line included when creating a sale.
+ */
+export interface CreateSalePaymentMethodRequest {
+  oid: string;
+  name: string;
+  amount: number;
+}
+
+/**
  * DTO for creating a sale.
  */
 export interface CreateSaleRequest {
@@ -16,4 +25,5 @@ export interface CreateSaleRequest {
   notes?: string;
   companyOid?: string;
   branchOid?: string;
+  paymentMethods?: CreateSalePaymentMethodRequest[];
 }

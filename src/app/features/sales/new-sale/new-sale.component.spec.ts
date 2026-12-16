@@ -2,11 +2,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
+import { ApiResponse } from '@core/application/ports/api-response.interface';
+import { NotificationService } from '@core/application/notifications/notification.service';
+import { SalesService } from '@core/application/sales/sales.service';
 import { Deal } from '@core/domain/models/deal.model';
+import { PaymentMethod } from '@core/domain/models/payment-method.model';
 import { Product } from '@core/domain/models/product.model';
+import { Sale } from '@core/domain/models/sale.model';
 import { NewSaleComponent, SaleLineDraft } from './new-sale.component';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
@@ -269,5 +275,174 @@ describe('NewSaleComponent offer presentation', () => {
     component.lines.set([line(2, [deal(3, 200)])]);
 
     expect(component.promotionFor(component.lines()[0])).toBe('');
+  });
+});
+
+/**
+ * Coverage for splitting the sale total across the selected payment methods.
+ */
+describe('NewSaleComponent payment methods', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  const product: Product = {
+    id: 'product-1',
+    name: 'Gato de peluche',
+    description: '',
+    unitOfMeasures: ['uom-1'],
+    stock: 100,
+    code: '1',
+    realCost: 2,
+    unitRealCost: 2,
+    unitPublicCost: 10,
+    isActive: true
+  };
+
+  const catalog: readonly PaymentMethod[] = [
+    { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false },
+    { id: 'pm-card', name: 'Tarjeta', isActive: true, isDelete: false },
+    { id: 'pm-bank', name: 'Transferencia', isActive: true, isDelete: false }
+  ];
+
+  function line(partialPrice: number): SaleLineDraft {
+    return {
+      product,
+      quantity: 1,
+      unitOfMeasureOid: 'uom-1',
+      unitOfMeasureName: 'Unidad',
+      offers: [],
+      partialPrice
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.expectOne((req) => req.url.includes('/branch'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+      .flush({ status: 200, message: 'OK', data: catalog.map((pm) => ({ ...pm })) });
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should split a total that is not evenly divisible and keep the exact sum', () => {
+    component.lines.set([line(10)]);
+    component.selectedPaymentMethodOids.set(['pm-cash', 'pm-card', 'pm-bank']);
+
+    component.redistributePaymentAmounts();
+
+    expect(component.paymentAmounts()).toEqual({
+      'pm-cash': 3.34,
+      'pm-card': 3.33,
+      'pm-bank': 3.33
+    } as Record<string, number>);
+    expect(component.paymentAmountsTotal()).toBe(10);
+    expect(component.paymentAmountsMatch()).toBeTrue();
+  });
+
+  it('should assign the whole total when a single payment method is selected', () => {
+    component.lines.set([line(10)]);
+    component.selectedPaymentMethodOids.set(['pm-card']);
+
+    component.redistributePaymentAmounts();
+
+    expect(component.paymentAmounts()).toEqual({ 'pm-card': 10 } as Record<string, number>);
+    expect(component.paymentAmountFor('pm-card')).toBe(10);
+  });
+
+  it('should clear the amounts when no payment method is selected', () => {
+    component.lines.set([line(10)]);
+    component.selectedPaymentMethodOids.set(['pm-cash']);
+    component.redistributePaymentAmounts();
+
+    component.togglePaymentMethod('pm-cash', false);
+
+    expect(component.selectedPaymentMethodOids()).toEqual([]);
+    expect(component.paymentAmounts()).toEqual({} as Record<string, number>);
+  });
+
+  it('should add and remove payment methods, redistributing on every change', () => {
+    component.lines.set([line(10)]);
+
+    component.togglePaymentMethod('pm-card', true);
+
+    expect(component.isSelected('pm-card')).toBeTrue();
+    expect(component.paymentAmounts()).toEqual({ 'pm-card': 10 } as Record<string, number>);
+
+    component.togglePaymentMethod('pm-cash', true);
+
+    expect(component.selectedPaymentMethodOids()).toEqual(['pm-card', 'pm-cash']);
+    expect(component.paymentAmounts()).toEqual({
+      'pm-card': 5,
+      'pm-cash': 5
+    } as Record<string, number>);
+
+    component.togglePaymentMethod('pm-card', false);
+
+    expect(component.isSelected('pm-card')).toBeFalse();
+    expect(component.selectedPaymentMethodOids()).toEqual(['pm-cash']);
+    expect(component.paymentAmounts()).toEqual({ 'pm-cash': 10 } as Record<string, number>);
+    expect(component.paymentAmountFor('pm-card')).toBe(0);
+
+    // A toggle that does not change the selection must not overwrite a manual amount.
+    component.onPaymentAmountChange('pm-cash', 7);
+    component.togglePaymentMethod('pm-cash', true);
+
+    expect(component.paymentAmountFor('pm-cash')).toBe(7);
+  });
+
+  it('should include the selected payment methods in the create request', () => {
+    const createSale = spyOn(TestBed.inject(SalesService), 'createSale').and.returnValue(
+      of({ status: 200, message: 'OK', data: {} as Sale } as ApiResponse<Sale>)
+    );
+    spyOn(TestBed.inject(NotificationService), 'success');
+    spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+
+    component.lines.set([line(100)]);
+    // Selected in reverse order: the request must follow the catalog order.
+    component.togglePaymentMethod('pm-card', true);
+    component.togglePaymentMethod('pm-cash', true);
+    component.onPaymentAmountChange('pm-card', 40);
+    component.onPaymentAmountChange('pm-cash', 60);
+
+    component.onSave();
+
+    expect(createSale).toHaveBeenCalledTimes(1);
+    const request = createSale.calls.mostRecent().args[0];
+    expect(request.products).toEqual([
+      { productOid: product.id, quantity: 1, unitOfMeasureOid: 'uom-1', partialPrice: 100 }
+    ]);
+    expect(request.paymentMethods).toEqual([
+      { oid: 'pm-cash', name: 'Efectivo', amount: 60 },
+      { oid: 'pm-card', name: 'Tarjeta', amount: 40 }
+    ]);
   });
 });
