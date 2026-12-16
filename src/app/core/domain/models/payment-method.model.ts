@@ -15,6 +15,7 @@ export interface PaymentMethod {
   readonly byUserOid?: string;
   readonly isDelete: boolean;
   readonly isActive: boolean;
+  readonly isDefault: boolean;
 }
 
 /**
@@ -53,7 +54,7 @@ export function createPaymentMethod(raw: unknown): Result<PaymentMethod, readonl
       errors.push(domainError(field, `Payment method ${field} must be a string when present.`));
     }
   }
-  for (const field of ['isDelete', 'isActive'] as const) {
+  for (const field of ['isDelete', 'isActive', 'isDefault'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && !isBoolean(value)) {
       errors.push(domainError(field, `Payment method ${field} must be a boolean when present.`));
@@ -73,6 +74,7 @@ export function createPaymentMethod(raw: unknown): Result<PaymentMethod, readonl
     updatedDate: optionalString(raw['updatedDate']),
     byUserOid: optionalString(raw['byUserOid']),
     isDelete: raw['isDelete'] === true,
-    isActive: raw['isActive'] === true
+    isActive: raw['isActive'] === true,
+    isDefault: raw['isDefault'] === true
   });
 }

@@ -780,7 +780,12 @@
     "NOT_AVAILABLE": "No registrado",
     "STATUS": {
       "ACTIVE": "Activo",
-      "INACTIVE": "Inactivo"
+      "INACTIVE": "Inactivo",
+      "DEFAULT": "Por defecto"
+    },
+    "FIELDS": {
+      "DEFAULT": "Predeterminado",
+      "ACTIVE": "Activo"
     },
     "ACTIONS": {
       "EDIT": "Editar",
@@ -788,6 +793,7 @@
       "TOGGLE_STATUS": "Cambiar estado",
       "ACTIVATE": "Activar",
       "DEACTIVATE": "Desactivar",
+      "SET_DEFAULT": "Marcar como predeterminado",
       "CANCEL": "Cancelar"
     },
     "DIALOG": {
@@ -798,6 +804,7 @@
       "NAME_REQUIRED": "El nombre es requerido",
       "DESCRIPTION": "Descripción",
       "DESCRIPTION_PLACEHOLDER": "Ej. Pago en efectivo",
+      "IS_DEFAULT": "Método predeterminado",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
       "SAVE": "Guardar"
@@ -819,17 +826,21 @@
       "UPDATED": "Método de pago actualizado correctamente",
       "DELETED": "Método de pago eliminado correctamente",
       "STATUS_UPDATED": "Estado actualizado correctamente",
+      "DEFAULT_UPDATED": "Método predeterminado actualizado correctamente",
       "ERROR_LOADING": "Error al cargar métodos de pago",
       "ERROR_LOADING_COMPANIES": "Error al cargar compañías",
       "ERROR_CREATING": "Error al crear el método de pago",
       "ERROR_UPDATING": "Error al actualizar el método de pago",
       "ERROR_DELETING": "Error al eliminar el método de pago",
-      "ERROR_UPDATING_STATUS": "Error al actualizar el estado"
+      "ERROR_UPDATING_STATUS": "Error al actualizar el estado",
+      "ERROR_UPDATING_DEFAULT": "Error al actualizar el método predeterminado"
     },
     "CONFIRM_ACTIVATE_TITLE": "Activar método de pago",
     "CONFIRM_DEACTIVATE_TITLE": "Desactivar método de pago",
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará el método de pago seleccionado y podrá usarse en el sistema. ¿Deseas continuar?",
-    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará el método de pago seleccionado y no podrá usarse en el sistema. ¿Deseas continuar?"
+    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará el método de pago seleccionado y no podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_SET_DEFAULT_TITLE": "Establecer método predeterminado",
+    "CONFIRM_SET_DEFAULT_MESSAGE": "Se marcará este método de pago como predeterminado para la compañía. ¿Deseas continuar?"
   },
   "DEALS_CATALOG": {
     "TITLE": "Ofertas",

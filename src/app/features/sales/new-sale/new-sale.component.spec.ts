@@ -300,9 +300,9 @@ describe('NewSaleComponent payment methods', () => {
   };
 
   const catalog: readonly PaymentMethod[] = [
-    { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false },
-    { id: 'pm-card', name: 'Tarjeta', isActive: true, isDelete: false },
-    { id: 'pm-bank', name: 'Transferencia', isActive: true, isDelete: false }
+    { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false, isDefault: false },
+    { id: 'pm-card', name: 'Tarjeta', isActive: true, isDelete: false, isDefault: false },
+    { id: 'pm-bank', name: 'Transferencia', isActive: true, isDelete: false, isDefault: false }
   ];
 
   function line(partialPrice: number): SaleLineDraft {
@@ -444,5 +444,116 @@ describe('NewSaleComponent payment methods', () => {
       { oid: 'pm-cash', name: 'Efectivo', amount: 60 },
       { oid: 'pm-card', name: 'Tarjeta', amount: 40 }
     ]);
+    // isDefault must never leak into the sale payload.
+    request.paymentMethods?.forEach((pm) => {
+      expect(Object.keys(pm).sort()).toEqual(['amount', 'name', 'oid']);
+    });
+  });
+
+});
+
+/**
+ * Coverage for default payment method preselection on new sale.
+ */
+describe('NewSaleComponent default payment method preselection', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  const product: Product = {
+    id: 'product-1',
+    name: 'Gato de peluche',
+    description: '',
+    unitOfMeasures: ['uom-1'],
+    stock: 100,
+    code: '1',
+    realCost: 2,
+    unitRealCost: 2,
+    unitPublicCost: 10,
+    isActive: true
+  };
+
+  function line(partialPrice: number): SaleLineDraft {
+    return {
+      product,
+      quantity: 1,
+      unitOfMeasureOid: 'uom-1',
+      unitOfMeasureName: 'Unidad',
+      offers: [],
+      partialPrice
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.expectOne((req) => req.url.includes('/branch'))
+      .flush({ status: 200, message: 'OK', data: [] });
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should preselect the default active payment method and assign the full total', () => {
+    // Set the total before the catalog arrives so the preselection can assign it.
+    component.lines.set([line(150)]);
+
+    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+      .flush({
+        status: 200,
+        message: 'OK',
+        data: [
+          { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false, isDefault: false },
+          { id: 'pm-card', name: 'Tarjeta', isActive: true, isDelete: false, isDefault: true },
+          { id: 'pm-bank', name: 'Transferencia', isActive: true, isDelete: false, isDefault: false }
+        ]
+      });
+
+    expect(component.selectedPaymentMethodOids()).toEqual(['pm-card']);
+    expect(component.paymentAmountFor('pm-card')).toBe(150);
+    expect(component.paymentAmountsTotal()).toBe(150);
+    expect(component.paymentAmountsMatch()).toBeTrue();
+  });
+
+  it('should preselect only the first default method when legacy data has several defaults', () => {
+    component.lines.set([line(80)]);
+
+    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+      .flush({
+        status: 200,
+        message: 'OK',
+        data: [
+          { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false, isDefault: true },
+          { id: 'pm-card', name: 'Tarjeta', isActive: true, isDelete: false, isDefault: true }
+        ]
+      });
+
+    expect(component.selectedPaymentMethodOids()).toEqual(['pm-cash']);
+    expect(component.paymentAmountFor('pm-cash')).toBe(80);
   });
 });

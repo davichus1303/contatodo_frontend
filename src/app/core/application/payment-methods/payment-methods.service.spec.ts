@@ -21,7 +21,8 @@ describe('PaymentMethodsService', () => {
     description: 'Cash payment',
     companyOid: 'company-1',
     isDelete: false,
-    isActive: true
+    isActive: true,
+    isDefault: false
   };
 
   beforeEach(() => {
@@ -47,6 +48,7 @@ describe('PaymentMethodsService', () => {
     });
     expect(paymentMethods[0].id).toBe('pm1');
     expect(paymentMethods[0].name).toBe('Cash');
+    expect(paymentMethods[0].isDefault).toBeFalse();
   });
 
   it('should omit the company parameter for a session-scoped read', () => {
@@ -79,26 +81,30 @@ describe('PaymentMethodsService', () => {
     const payload: CreatePaymentMethodRequest = {
       name: 'Cash',
       description: 'Cash payment',
-      companyOid: 'company-1'
+      companyOid: 'company-1',
+      isDefault: true
     };
-    httpMock.post.and.returnValue(of({ status: 200, message: 'OK', data: rawPaymentMethod }));
+    httpMock.post.and.returnValue(of({ status: 200, message: 'OK', data: { ...rawPaymentMethod, isDefault: true } }));
 
     let paymentMethod: PaymentMethod | undefined;
     service.createPaymentMethod(payload).subscribe((response) => (paymentMethod = response.data));
 
     expect(httpMock.post).toHaveBeenCalledWith(PAYMENT_METHOD_URL, payload);
     expect(paymentMethod?.name).toBe('Cash');
+    expect(paymentMethod?.isDefault).toBeTrue();
   });
 
   it('should update a payment method through a PUT with the selected company', () => {
-    const payload: UpdatePaymentMethodRequest = { name: 'Card' };
-    httpMock.put.and.returnValue(of({ status: 200, message: 'OK', data: rawPaymentMethod }));
+    const payload: UpdatePaymentMethodRequest = { name: 'Card', isDefault: true };
+    httpMock.put.and.returnValue(of({ status: 200, message: 'OK', data: { ...rawPaymentMethod, isDefault: true } }));
 
-    service.updatePaymentMethod('pm1', payload, 'company-1').subscribe();
+    let paymentMethod: PaymentMethod | undefined;
+    service.updatePaymentMethod('pm1', payload, 'company-1').subscribe((response) => (paymentMethod = response.data));
 
     expect(httpMock.put).toHaveBeenCalledWith(`${PAYMENT_METHOD_URL}/pm1`, payload, {
       params: { companyOid: 'company-1' }
     });
+    expect(paymentMethod?.isDefault).toBeTrue();
   });
 
   it('should omit the company parameter for a session-scoped update', () => {
