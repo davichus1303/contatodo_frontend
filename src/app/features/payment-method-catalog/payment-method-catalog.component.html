@@ -70,15 +70,6 @@
                 <mat-icon>delete</mat-icon>
               </button>
               <div class="toggle-action">
-                <span class="toggle-label">{{ i18nService.translate('PAYMENT_METHOD_CATALOG.FIELDS.DEFAULT') }}</span>
-                <mat-slide-toggle
-                  [checked]="paymentMethod.isDefault"
-                  [disabled]="paymentMethod.isDefault || isUpdating(paymentMethod.id)"
-                  (change)="onDefaultToggle(paymentMethod, $event)"
-                  [matTooltip]="i18nService.translate('PAYMENT_METHOD_CATALOG.ACTIONS.SET_DEFAULT')"
-                ></mat-slide-toggle>
-              </div>
-              <div class="toggle-action">
                 <span class="toggle-label">{{ i18nService.translate('PAYMENT_METHOD_CATALOG.FIELDS.ACTIVE') }}</span>
                 <mat-slide-toggle
                   [checked]="paymentMethod.isActive"
