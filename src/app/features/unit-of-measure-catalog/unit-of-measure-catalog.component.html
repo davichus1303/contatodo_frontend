@@ -46,9 +46,14 @@
           <mat-card-content>
             <div class="card-header">
               <h3>{{ unit.name }}</h3>
-              <span [class]="getStatusBadgeClass(unit.isActive)" class="status-badge">
-                {{ unit.isActive ? i18nService.translate('UNIT_OF_MEASURE_CATALOG.STATUS.ACTIVE') : i18nService.translate('UNIT_OF_MEASURE_CATALOG.STATUS.INACTIVE') }}
-              </span>
+              <div class="badges">
+                @if (unit.isDefault) {
+                  <span class="status-badge default">{{ i18nService.translate('UNIT_OF_MEASURE_CATALOG.STATUS.DEFAULT') }}</span>
+                }
+                <span [class]="getStatusBadgeClass(unit.isActive)" class="status-badge">
+                  {{ unit.isActive ? i18nService.translate('UNIT_OF_MEASURE_CATALOG.STATUS.ACTIVE') : i18nService.translate('UNIT_OF_MEASURE_CATALOG.STATUS.INACTIVE') }}
+                </span>
+              </div>
             </div>
             <p class="abrev">{{ unit.abrev }}</p>
             <div class="unit-tags">

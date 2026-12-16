@@ -556,18 +556,21 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   /**
    * Resolves the unit of measure used by a product line.
    *
-   * <p>The product's own units are preferred, falling back to the first active
-   * unit of the company when the product declares none.</p>
+   * <p>The product's own units are preferred; when the product declares none,
+   * the company default unit is selected, falling back to the first active
+   * unit. Pack units are excluded for products without a pack size because the
+   * backend cannot convert them to base units.</p>
    *
    * @param product Product being sold.
    * @returns Unit identifier and name, or null when the catalog is empty.
    */
   private resolveUnit(product: Product): { oid: string; name: string } | null {
-    const catalog = this.units();
-    const detail =
-      product.unitOfMeasureDetails?.find((item) => !item.isPack) ??
-      product.unitOfMeasureDetails?.[0];
+    const catalog = this.sellableUnits(product);
+    const details = (product.unitOfMeasureDetails ?? []).filter(
+      (detail) => catalog.some((unit) => unit.id === detail.oid)
+    );
 
+    const detail = details.find((item) => !item.isPack) ?? details[0];
     if (detail) {
       const match = catalog.find((unit) => unit.id === detail.oid);
       return { oid: detail.oid, name: match?.name ?? detail.name };
@@ -580,8 +583,28 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
       }
     }
 
-    const first = catalog[0];
-    return first ? { oid: first.id, name: first.name } : null;
+    const fallback = catalog.find((unit) => unit.isDefault) ?? catalog[0];
+    return fallback ? { oid: fallback.id, name: fallback.name } : null;
+  }
+
+  /**
+   * Returns the catalog units that can be sold for the given product.
+   *
+   * <p>Pack units are filtered out when the product has no pack size because
+   * the backend cannot convert them to base units. When every catalog unit is
+   * a pack the unfiltered catalog is kept so the line can still be resolved.</p>
+   *
+   * @param product Product being sold.
+   * @returns Sellable unit of measure list.
+   */
+  private sellableUnits(product: Product): readonly UnitOfMeasure[] {
+    const catalog = this.units();
+    if (typeof product.packSize === 'number' && product.packSize > 0) {
+      return catalog;
+    }
+
+    const sellable = catalog.filter((unit) => !unit.isPack);
+    return sellable.length > 0 ? sellable : catalog;
   }
 
   /**

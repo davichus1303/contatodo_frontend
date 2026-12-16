@@ -13,6 +13,7 @@ export interface UnitOfMeasure {
   readonly isDeleted: boolean;
   readonly isDivisible: boolean;
   readonly isPack: boolean;
+  readonly isDefault: boolean;
   readonly companyOid?: string;
   readonly createdDate?: string;
   readonly updatedDate?: string;
@@ -37,7 +38,7 @@ export function createUnitOfMeasure(raw: unknown): Result<UnitOfMeasure, readonl
   if (!isNonEmptyString(raw['abrev'])) {
     errors.push(domainError('abrev', 'Unit of measure abrev must be a non-empty string.'));
   }
-  for (const field of ['isActive', 'isDeleted', 'isDivisible', 'isPack'] as const) {
+  for (const field of ['isActive', 'isDeleted', 'isDivisible', 'isPack', 'isDefault'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && !isBoolean(value)) {
       errors.push(domainError(field, `Unit of measure ${field} must be a boolean when present.`));
@@ -56,6 +57,7 @@ export function createUnitOfMeasure(raw: unknown): Result<UnitOfMeasure, readonl
     isDeleted: raw['isDeleted'] === true,
     isDivisible: raw['isDivisible'] === true,
     isPack: raw['isPack'] === true,
+    isDefault: raw['isDefault'] === true,
     companyOid: optionalString(raw['companyOid']),
     createdDate: optionalString(raw['createdDate']),
     updatedDate: optionalString(raw['updatedDate'])

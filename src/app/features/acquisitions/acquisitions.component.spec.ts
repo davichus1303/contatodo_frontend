@@ -45,7 +45,7 @@ const summaryData: AcquisitionSummary = {
 };
 
 const unitsData: UnitOfMeasure[] = [
-  { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false }
+  { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false }
 ];
 
 /**

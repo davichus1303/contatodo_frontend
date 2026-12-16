@@ -32,7 +32,7 @@ describe('DealDialogComponent', () => {
   ];
 
   const units = [
-    { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false }
+    { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false, isDefault: false }
   ];
 
   const deal: Deal = {

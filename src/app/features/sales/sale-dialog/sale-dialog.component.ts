@@ -458,11 +458,12 @@ export class SaleDialogComponent {
    * @returns Preferred unit identifier, or null when none is preselected.
    */
   private getInitialUnitOid(): string | null {
+    const available = this.availableUnits();
+
     if (!this.hasProductUnits()) {
-      return null;
+      return available.find(unit => unit.isDefault)?.id ?? null;
     }
 
-    const available = this.availableUnits();
     const preferred = available.find(unit => !unit.isPack) ?? available[0] ?? null;
     return preferred?.id ?? null;
   }
@@ -508,9 +509,8 @@ export class SaleDialogComponent {
    *
    * <p>The first non-pack unit associated with the product is preferred because
    * stock is stored in base units; when every associated unit is a pack, the
-   * first one is selected. No unit is preselected when the product has no
-   * associated units, so the operator must choose one from the active
-   * catalog.</p>
+   * first one is selected. When the product has no associated units, the
+   * company default unit is preselected instead.</p>
    */
   private applyDefaultUnit(): void {
     if (this.offerEnabled()) {
@@ -518,11 +518,6 @@ export class SaleDialogComponent {
     }
 
     const control = this.saleForm.get('unitOfMeasureOid');
-
-    if (!this.hasProductUnits()) {
-      return;
-    }
-
     const available = this.availableUnits();
     const current = control?.value;
 
@@ -530,7 +525,9 @@ export class SaleDialogComponent {
       return;
     }
 
-    const preferred = available.find(unit => !unit.isPack) ?? available[0] ?? null;
+    const preferred = this.hasProductUnits()
+      ? available.find(unit => !unit.isPack) ?? available[0] ?? null
+      : available.find(unit => unit.isDefault) ?? null;
     control?.setValue(preferred?.id ?? null);
   }
 
@@ -588,6 +585,7 @@ export class SaleDialogComponent {
       isDeleted: catalogUnit?.isDeleted ?? false,
       isDivisible: catalogUnit?.isDivisible ?? false,
       isPack: detail.isPack ?? catalogUnit?.isPack ?? false,
+      isDefault: catalogUnit?.isDefault ?? false,
       companyOid: catalogUnit?.companyOid,
       createdDate: catalogUnit?.createdDate,
       updatedDate: catalogUnit?.updatedDate

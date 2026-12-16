@@ -365,8 +365,9 @@ export class AcquisitionFormComponent {
    * Keeps the acquisition unit within the units offered by the current mode.
    *
    * <p>When the operator has exactly one option it is selected automatically;
-   * otherwise a unit that is no longer offered is cleared so the payload never
-   * carries an invalid identifier.</p>
+   * with several options the company default unit is preselected. Otherwise a
+   * unit that is no longer offered is cleared so the payload never carries an
+   * invalid identifier.</p>
    */
   private syncAcquisitionUnitSelection(): void {
     const available = this.availableAcquisitionUnits();
@@ -379,6 +380,12 @@ export class AcquisitionFormComponent {
 
     if (available.length === 1) {
       control?.setValue(available[0].id);
+      return;
+    }
+
+    const defaultUnit = available.find(unit => unit.isDefault);
+    if (defaultUnit) {
+      control?.setValue(defaultUnit.id);
       return;
     }
 
