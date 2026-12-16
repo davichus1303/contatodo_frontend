@@ -256,6 +256,68 @@ export class PaymentMethodCatalogComponent implements OnDestroy {
     });
   }
 
+  onDefaultToggle(paymentMethod: PaymentMethod, event: MatSlideToggleChange): void {
+    const previousValue = paymentMethod.isDefault;
+    const newValue = event.checked;
+
+    // Solo se permite marcar como predeterminado desde la lista; no desmarcar.
+    if (!newValue) {
+      event.source.checked = previousValue;
+      return;
+    }
+
+    if (previousValue || this.updatingIds().has(paymentMethod.id)) {
+      event.source.checked = previousValue;
+      return;
+    }
+
+    event.source.checked = previousValue;
+
+    const dialogRef = openConfirmationDialog(
+      this.dialog,
+      {
+        titleKey: 'PAYMENT_METHOD_CATALOG.CONFIRM_SET_DEFAULT_TITLE',
+        messageKey: 'PAYMENT_METHOD_CATALOG.CONFIRM_SET_DEFAULT_MESSAGE',
+        cancelKey: 'PAYMENT_METHOD_CATALOG.ACTIONS.CANCEL',
+        confirmKey: 'PAYMENT_METHOD_CATALOG.ACTIONS.SET_DEFAULT'
+      },
+      '420px'
+    );
+
+    dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe((confirmed: boolean | undefined) => {
+      if (!confirmed) {
+        event.source.checked = previousValue;
+        return;
+      }
+
+      event.source.checked = newValue;
+      this.updatingIds.update((ids) => addPendingId(ids, paymentMethod.id));
+
+      const companyOid = this.canSelectCompany ? this.companyOid() ?? undefined : undefined;
+      const payload: UpdatePaymentMethodRequest = { isDefault: true };
+
+      this.paymentMethodsService.updatePaymentMethod(paymentMethod.id, payload, companyOid).pipe(
+        takeUntil(this.destroy$)
+      ).subscribe({
+        next: () => {
+          this.paymentMethods.update((paymentMethods) =>
+            paymentMethods.map((current) => ({
+              ...current,
+              isDefault: current.id === paymentMethod.id
+            }))
+          );
+          this.updatingIds.update((ids) => removePendingId(ids, paymentMethod.id));
+          this.notifications.success(this.i18nService.translate('PAYMENT_METHOD_CATALOG.MESSAGES.DEFAULT_UPDATED'));
+        },
+        error: (error) => {
+          event.source.checked = previousValue;
+          this.updatingIds.update((ids) => removePendingId(ids, paymentMethod.id));
+          this.notifications.error(extractApiErrorMessage(error, this.i18nService.translate('PAYMENT_METHOD_CATALOG.MESSAGES.ERROR_UPDATING_DEFAULT')));
+        }
+      });
+    });
+  }
+
   isUpdating(paymentMethodId: string): boolean {
     return this.updatingIds().has(paymentMethodId);
   }

@@ -9,7 +9,8 @@ const validPaymentMethod = {
   updatedDate: '2026-01-01',
   byUserOid: 'user-1',
   isDelete: false,
-  isActive: true
+  isActive: true,
+  isDefault: false
 };
 
 describe('createPaymentMethod', () => {
@@ -24,20 +25,32 @@ describe('createPaymentMethod', () => {
       expect(result.value.companyOid).toBe('company-1');
       expect(result.value.isActive).toBeTrue();
       expect(result.value.isDelete).toBeFalse();
+      expect(result.value.isDefault).toBeFalse();
     }
   });
 
   it('should default the status flags to false when absent', () => {
-    const { isActive, isDelete, ...withoutFlags } = validPaymentMethod;
+    const { isActive, isDelete, isDefault, ...withoutFlags } = validPaymentMethod;
 
     const result = createPaymentMethod(withoutFlags);
 
     expect(isActive).toBeTrue();
     expect(isDelete).toBeFalse();
+    expect(isDefault).toBeFalse();
     expect(result.ok).toBeTrue();
     if (result.ok) {
       expect(result.value.isActive).toBeFalse();
       expect(result.value.isDelete).toBeFalse();
+      expect(result.value.isDefault).toBeFalse();
+    }
+  });
+
+  it('should preserve isDefault when true', () => {
+    const result = createPaymentMethod({ ...validPaymentMethod, isDefault: true });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.isDefault).toBeTrue();
     }
   });
 
@@ -47,6 +60,15 @@ describe('createPaymentMethod', () => {
     expect(result.ok).toBeFalse();
     if (!result.ok) {
       expect(result.error.map((currentError) => currentError.field)).toContain('isActive');
+    }
+  });
+
+  it('should reject a non-boolean isDefault flag', () => {
+    const result = createPaymentMethod({ ...validPaymentMethod, isDefault: 'yes' });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('isDefault');
     }
   });
 

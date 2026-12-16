@@ -7,6 +7,7 @@ import { MatDialog, MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { PaymentMethodsService } from '@core/application/payment-methods/payment-methods.service';
 import { CreatePaymentMethodRequest, UpdatePaymentMethodRequest } from '@core/application/dto/payment-method-request.dto';
 import { PaymentMethod } from '@core/domain/models/payment-method.model';
@@ -28,6 +29,7 @@ export interface PaymentMethodDialogData {
 type PaymentMethodFormModel = {
   name: FormControl<string>;
   description: FormControl<string>;
+  isDefault: FormControl<boolean>;
 };
 
 @Component({
@@ -40,7 +42,8 @@ type PaymentMethodFormModel = {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    MatSlideToggleModule
   ],
   templateUrl: './payment-method-dialog.component.html',
   styleUrls: ['./payment-method-dialog.component.scss'],
@@ -67,7 +70,8 @@ export class PaymentMethodDialogComponent {
       name: this.formBuilder.control(this.data.paymentMethod?.name ?? '', {
         validators: [Validators.required, nonBlank()]
       }),
-      description: this.formBuilder.control(this.data.paymentMethod?.description ?? '')
+      description: this.formBuilder.control(this.data.paymentMethod?.description ?? ''),
+      isDefault: this.formBuilder.control(this.data.paymentMethod?.isDefault ?? false)
     });
   }
 
@@ -135,7 +139,8 @@ export class PaymentMethodDialogComponent {
       const payload: CreatePaymentMethodRequest = {
         name,
         description,
-        companyOid: this.getCompanyOid()
+        companyOid: this.getCompanyOid(),
+        isDefault: this.form.controls.isDefault.value
       };
 
       this.paymentMethodsService.createPaymentMethod(payload).subscribe({
@@ -155,7 +160,8 @@ export class PaymentMethodDialogComponent {
     const paymentMethodId = this.data.paymentMethod?.id ?? '';
     const payload: UpdatePaymentMethodRequest = {
       name,
-      description
+      description,
+      isDefault: this.form.controls.isDefault.value
     };
 
     this.paymentMethodsService.updatePaymentMethod(paymentMethodId, payload, this.getCompanyOid()).subscribe({

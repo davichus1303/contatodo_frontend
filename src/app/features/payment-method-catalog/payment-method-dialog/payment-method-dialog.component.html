@@ -16,6 +16,10 @@
       <mat-label>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.DIALOG.DESCRIPTION') }}</mat-label>
       <input matInput formControlName="description" [placeholder]="i18nService.translate('PAYMENT_METHOD_CATALOG.DIALOG.DESCRIPTION_PLACEHOLDER')" />
     </mat-form-field>
+
+    <mat-slide-toggle formControlName="isDefault" color="primary">
+      {{ i18nService.translate('PAYMENT_METHOD_CATALOG.DIALOG.IS_DEFAULT') }}
+    </mat-slide-toggle>
   </form>
 </mat-dialog-content>
 

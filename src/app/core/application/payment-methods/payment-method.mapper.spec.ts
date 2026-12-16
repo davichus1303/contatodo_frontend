@@ -7,18 +7,21 @@ describe('mapPaymentMethods', () => {
     description: 'Cash payment',
     companyOid: 'company-1',
     isDelete: false,
-    isActive: true
+    isActive: true,
+    isDefault: false
   };
 
   it('should map a valid collection to domain payment methods', () => {
-    const result = mapPaymentMethods([validPaymentMethod, { id: 'pm2', name: 'Card' }]);
+    const result = mapPaymentMethods([validPaymentMethod, { id: 'pm2', name: 'Card', isDefault: true }]);
 
     expect(result.ok).toBeTrue();
     if (result.ok) {
       expect(result.value.length).toBe(2);
       expect(result.value[0].name).toBe('Cash');
       expect(result.value[0].isActive).toBeTrue();
+      expect(result.value[0].isDefault).toBeFalse();
       expect(result.value[1].isActive).toBeFalse();
+      expect(result.value[1].isDefault).toBeTrue();
     }
   });
 
@@ -28,6 +31,15 @@ describe('mapPaymentMethods', () => {
     expect(result.ok).toBeFalse();
     if (!result.ok) {
       expect(result.error.map((error) => error.field)).toContain('paymentMethods[1].id');
+    }
+  });
+
+  it('should index an invalid isDefault field', () => {
+    const result = mapPaymentMethods([validPaymentMethod, { id: 'pm2', name: 'Card', isDefault: 'yes' }]);
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((error) => error.field)).toContain('paymentMethods[1].isDefault');
     }
   });
 

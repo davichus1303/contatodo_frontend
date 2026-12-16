@@ -142,6 +142,57 @@
   }
 }
 
+.payment-methods-box {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 16px;
+  padding: 16px;
+  background-color: #fafafa;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+
+  .payment-methods-title {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .payment-methods-empty {
+    margin: 0;
+    color: #666;
+    font-size: 14px;
+  }
+
+  .payment-method-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 6px 0;
+
+    & + .payment-method-row {
+      border-top: 1px solid #eeeeee;
+    }
+  }
+
+  .payment-amount-field {
+    width: 140px;
+  }
+
+  .payment-sum {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 12px;
+    font-weight: 600;
+
+    &.invalid {
+      color: #c62828;
+    }
+  }
+}
+
 .total-box {
   display: flex;
   justify-content: flex-end;

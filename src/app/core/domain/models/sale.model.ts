@@ -19,6 +19,15 @@ export interface SaleProduct {
 }
 
 /**
+ * Payment method line assigned to a sale.
+ */
+export interface SalePaymentMethod {
+  readonly oid: string;
+  readonly name: string;
+  readonly amount: number;
+}
+
+/**
  * Sale entity of the sales domain.
  */
 export interface Sale {
@@ -33,6 +42,7 @@ export interface Sale {
   readonly notes: string;
   readonly createdDate: string;
   readonly updatedDate: string;
+  readonly paymentMethods?: readonly SalePaymentMethod[];
 }
 
 /**
@@ -141,6 +151,7 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
   }
 
   const products = normalizeProducts(raw['products'], errors);
+  const paymentMethods = normalizePaymentMethods(raw['paymentMethods'], errors);
 
   if (errors.length > 0) {
     return err(errors);
@@ -157,7 +168,8 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
     saleDate: (raw['saleDate'] as string).trim(),
     notes: optionalString(raw['notes']) ?? '',
     createdDate: (raw['createdDate'] as string).trim(),
-    updatedDate: (raw['updatedDate'] as string).trim()
+    updatedDate: (raw['updatedDate'] as string).trim(),
+    ...(paymentMethods !== undefined ? { paymentMethods } : {})
   });
 }
 
@@ -233,4 +245,72 @@ function normalizePromotions(raw: unknown): readonly Deal[] {
     const result = createDeal(item);
     return result.ok ? [result.value] : [];
   });
+}
+
+/**
+ * Normalizes and validates the optional payment method lines of a sale.
+ *
+ * <p>When the field is absent ({@code undefined} or {@code null}), it is
+ * omitted. When present, the value must be an array (possibly empty) and each
+ * entry must be an object with non-empty {@code oid}/{@code name} strings and a
+ * finite {@code amount} greater than or equal to zero. Invalid entries are
+ * reported as domain errors and are not included in the result.</p>
+ *
+ * @param raw Raw `paymentMethods` value.
+ * @param errors Collection where validation violations are recorded.
+ * @returns Validated payment method lines, or {@code undefined} when absent.
+ */
+function normalizePaymentMethods(
+  raw: unknown,
+  errors: DomainError[]
+): readonly SalePaymentMethod[] | undefined {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+
+  if (!Array.isArray(raw)) {
+    errors.push(domainError('paymentMethods', 'Sale paymentMethods must be an array.'));
+    return undefined;
+  }
+
+  const paymentMethods: SalePaymentMethod[] = [];
+
+  raw.forEach((item, index) => {
+    if (!isRecord(item)) {
+      errors.push(domainError('paymentMethods', `Sale paymentMethods[${index}] must be an object.`));
+      return;
+    }
+
+    const oidValid = isNonEmptyString(item['oid']);
+    const nameValid = isNonEmptyString(item['name']);
+    const amountValue = item['amount'];
+    const amountValid = isFiniteNumber(amountValue) && amountValue >= 0;
+
+    if (!oidValid) {
+      errors.push(domainError('paymentMethods', `Sale paymentMethods[${index}].oid must be a non-empty string.`));
+    }
+    if (!nameValid) {
+      errors.push(domainError('paymentMethods', `Sale paymentMethods[${index}].name must be a non-empty string.`));
+    }
+    if (!amountValid) {
+      errors.push(
+        domainError(
+          'paymentMethods',
+          `Sale paymentMethods[${index}].amount must be a finite number greater than or equal to 0.`
+        )
+      );
+    }
+
+    if (!oidValid || !nameValid || !amountValid) {
+      return;
+    }
+
+    paymentMethods.push({
+      oid: (item['oid'] as string).trim(),
+      name: (item['name'] as string).trim(),
+      amount: amountValue as number
+    });
+  });
+
+  return paymentMethods;
 }
