@@ -77,9 +77,9 @@ describe('AcquisitionFormComponent', () => {
   ];
 
   const sampleUnits: UnitOfMeasure[] = [
-    { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
-    { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
-    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true }
+    { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false },
+    { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false },
+    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false }
   ];
 
   const sampleBranches: Branch[] = [
@@ -239,6 +239,22 @@ describe('AcquisitionFormComponent', () => {
     fixture.detectChanges();
 
     expect(component.availableAcquisitionUnits().map(unit => unit.id)).toEqual(['uom-lt']);
+    expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBe('uom-lt');
+  });
+
+  it('should preselect the company default unit when several units are offered', () => {
+    fixture.componentRef.setInput('units', [
+      { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false },
+      { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: true },
+      { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false }
+    ]);
+    fixture.detectChanges();
+
+    component.acquisitionForm.get('acquisitionTypeOid')?.setValue('gasto');
+    component.onAcquisitionTypeChange();
+    fixture.detectChanges();
+
+    expect(component.availableAcquisitionUnits().length).toBeGreaterThan(1);
     expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBe('uom-lt');
   });
 

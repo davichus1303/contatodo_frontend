@@ -630,7 +630,8 @@
       "DIVISIBLE": "Divisible",
       "NOT_DIVISIBLE": "No divisible",
       "PACK": "Paquete",
-      "BASE_UNIT": "Unidad base"
+      "BASE_UNIT": "Unidad base",
+      "DEFAULT": "Por defecto"
     },
     "EMPTY": "No hay unidades de medida registradas",
     "EMPTY_STATE": "No hay unidades de medida registradas",
@@ -659,6 +660,7 @@
       "ABREV_REQUIRED": "La abreviatura es requerida",
       "DIVISIBLE": "Permite venta por fracciones",
       "IS_PACK": "Es paquete o presentación",
+      "IS_DEFAULT": "Unidad predeterminada",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
       "SAVE": "Guardar"

@@ -557,3 +557,112 @@ describe('NewSaleComponent default payment method preselection', () => {
     expect(component.paymentAmountFor('pm-cash')).toBe(80);
   });
 });
+
+/**
+ * Coverage for the unit of measure resolution of new sale lines.
+ *
+ * Product units are preferred; pack units are skipped when the product has no
+ * pack size and the company default unit is used when the product declares
+ * none.
+ */
+describe('NewSaleComponent unit resolution', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  const units = [
+    { id: 'uom-pack', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false },
+    { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: true },
+    { id: 'uom-g', name: 'Gramo', abrev: 'g', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false }
+  ];
+
+  function productWith(partial: Partial<Product>): Product {
+    return {
+      id: 'product-1',
+      name: 'Arroz',
+      description: '',
+      unitOfMeasures: [],
+      stock: 100,
+      code: '1',
+      realCost: 1,
+      unitRealCost: 1,
+      unitPublicCost: 2,
+      isActive: true,
+      ...partial
+    };
+  }
+
+  function addProductAndFlush(product: Product): void {
+    component.addProduct(product);
+    httpTesting.expectOne((req) => req.url.includes('offersByProduct'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: units });
+    httpTesting.match((req) => req.url.includes('/branch'))
+      .forEach((request) => request.flush({ status: 200, message: 'OK', data: [] }));
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should select the company default unit when the product has no units', () => {
+    addProductAndFlush(productWith({}));
+
+    expect(component.lines()[0].unitOfMeasureOid).toBe('uom-kg');
+  });
+
+  it('should skip pack units when the product has no pack size', () => {
+    addProductAndFlush(productWith({ unitOfMeasures: ['uom-pack'] }));
+
+    expect(component.lines()[0].unitOfMeasureOid).toBe('uom-kg');
+  });
+
+  it('should skip pack details when the product has no pack size', () => {
+    addProductAndFlush(productWith({
+      unitOfMeasureDetails: [{ oid: 'uom-pack', name: 'Docena', isPack: true }]
+    }));
+
+    expect(component.lines()[0].unitOfMeasureOid).toBe('uom-kg');
+  });
+
+  it('should keep the pack unit when the product declares a pack size', () => {
+    addProductAndFlush(productWith({ unitOfMeasures: ['uom-pack'], packSize: 12 }));
+
+    expect(component.lines()[0].unitOfMeasureOid).toBe('uom-pack');
+  });
+
+  it('should prefer a sellable product unit over the company default', () => {
+    addProductAndFlush(productWith({ unitOfMeasures: ['uom-pack', 'uom-g'] }));
+
+    expect(component.lines()[0].unitOfMeasureOid).toBe('uom-g');
+  });
+});
