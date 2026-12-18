@@ -5,6 +5,17 @@ import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers
 
 const ERRORS = PRODUCT_TRANSFERS_CONSTANTS.MODEL.ERRORS;
 
+const REQUIRED_ITEM_STRING_FIELDS = [
+  'productOid',
+  'productName',
+  'originBranchOid',
+  'originBranchName',
+  'destinationBranchOid',
+  'destinationBranchName'
+] as const;
+
+const OPTIONAL_ITEM_STRING_FIELDS = ['unitOfMeasureOid', 'unitName'] as const;
+
 /**
  * Product line of a transfer between two branches of the same company.
  */
@@ -49,14 +60,23 @@ export function createProductTransferItem(raw: unknown): Result<ProductTransferI
   }
 
   const errors: DomainError[] = [];
-  for (const field of [
-    'productOid',
-    'productName',
-    'originBranchOid',
-    'originBranchName',
-    'destinationBranchOid',
-    'destinationBranchName'
-  ] as const) {
+  collectItemErrors(raw, errors);
+
+  if (errors.length > 0) {
+    return err(errors);
+  }
+
+  return ok(buildItem(raw));
+}
+
+/**
+ * Accumulates every item rule violation in payload order.
+ *
+ * @param raw Validated record payload of one transfer line.
+ * @param errors Collector that receives each violation found.
+ */
+function collectItemErrors(raw: Record<string, unknown>, errors: DomainError[]): void {
+  for (const field of REQUIRED_ITEM_STRING_FIELDS) {
     if (!isNonEmptyString(raw[field])) {
       errors.push(domainError(field, ERRORS.ITEM_FIELD_MUST_BE_NON_EMPTY_STRING(field)));
     }
@@ -67,28 +87,32 @@ export function createProductTransferItem(raw: unknown): Result<ProductTransferI
     errors.push(domainError('quantity', ERRORS.ITEM_QUANTITY_MUST_BE_POSITIVE_INTEGER));
   }
 
-  for (const field of ['unitOfMeasureOid', 'unitName'] as const) {
+  for (const field of OPTIONAL_ITEM_STRING_FIELDS) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
       errors.push(domainError(field, ERRORS.ITEM_FIELD_MUST_BE_STRING_WHEN_PRESENT(field)));
     }
   }
+}
 
-  if (errors.length > 0) {
-    return err(errors);
-  }
-
-  return ok({
+/**
+ * Projects a validated record payload into a {@link ProductTransferItem}.
+ *
+ * @param raw Record payload that already passed {@link collectItemErrors}.
+ * @returns Transfer line with trimmed required fields and optional snapshots.
+ */
+function buildItem(raw: Record<string, unknown>): ProductTransferItem {
+  return {
     productOid: (raw['productOid'] as string).trim(),
     productName: (raw['productName'] as string).trim(),
-    quantity: quantity as number,
+    quantity: raw['quantity'] as number,
     unitOfMeasureOid: optionalString(raw['unitOfMeasureOid']),
     unitName: optionalString(raw['unitName']),
     originBranchOid: (raw['originBranchOid'] as string).trim(),
     originBranchName: (raw['originBranchName'] as string).trim(),
     destinationBranchOid: (raw['destinationBranchOid'] as string).trim(),
     destinationBranchName: (raw['destinationBranchName'] as string).trim()
-  });
+  };
 }
 
 /**
