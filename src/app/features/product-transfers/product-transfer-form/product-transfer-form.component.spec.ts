@@ -1,3 +1,4 @@
+import { EnvironmentProviders, Provider } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +25,8 @@ import { ConfirmationDialogData } from '@shared/interfaces/confirmation-dialog.i
 import { ConfirmationDialogComponent } from '@shared/components/confirmation-dialog/confirmation-dialog.component';
 import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers.constants';
 import { STORAGE_PORT_STUB_PROVIDER } from '@shared/testing/ports.stub';
+
+type TestBedProvider = Provider | EnvironmentProviders;
 
 interface SetupOptions {
   isRoot?: boolean;
@@ -142,11 +145,11 @@ describe('ProductTransferFormComponent', () => {
   }
 
   /**
-   * Configures the component with stubbed application services.
+   * Creates the catalog spies with the default branches, units and companies.
    *
-   * @param options Session, route and catalog overrides.
+   * @param options Branch catalog overrides.
    */
-  function setup(options: SetupOptions = {}): void {
+  function createCatalogSpies(options: SetupOptions): void {
     getBranchesSpy = jasmine.createSpy('getBranches').and.returnValue(
       of({
         status: 200,
@@ -158,6 +161,15 @@ describe('ProductTransferFormComponent', () => {
     getActiveCompaniesSpy = jasmine.createSpy('getActiveCompanies').and.returnValue(
       of({ status: 200, message: 'OK', data: companies } as ApiResponse<Company[]>)
     );
+  }
+
+  /**
+   * Creates product search spies with empty results by default.
+   *
+   * <p>The product-code spy remains available to prove the form never falls
+   * back to it when barcode and name searches are empty.</p>
+   */
+  function createProductSpies(): void {
     getProductByBarcodeSpy = jasmine
       .createSpy('getProductByBarcode')
       .and.returnValue(of({ status: 200, message: 'OK', data: null } as ApiResponse<Product | null>));
@@ -167,6 +179,14 @@ describe('ProductTransferFormComponent', () => {
     getProductByCodeSpy = jasmine.createSpy('getProductByCode').and.returnValue(
       of({ status: 200, message: 'OK', data: null } as ApiResponse<Product | null>)
     );
+  }
+
+  /**
+   * Creates transfer service spies backed by a stored transfer.
+   *
+   * @param options Stored transfer overrides.
+   */
+  function createTransferSpies(options: SetupOptions): void {
     getTransferByIdSpy = jasmine.createSpy('getTransferById').and.returnValue(
       of({
         status: 200,
@@ -180,65 +200,144 @@ describe('ProductTransferFormComponent', () => {
     updateTransferSpy = jasmine.createSpy('updateTransfer').and.returnValue(
       of({ status: 200, message: 'OK', data: storedTransfer() } as ApiResponse<ProductTransfer>)
     );
+  }
+
+  /**
+   * Creates the dialog, router and notification spies.
+   */
+  function createUiSpies(): void {
     dialogOpenSpy = jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(true) });
     routerNavigateSpy = jasmine.createSpy('navigate');
     errorSpy = jasmine.createSpy('error');
     successSpy = jasmine.createSpy('success');
+  }
 
-    const id = options.transferId ?? null;
+  /**
+   * Provides the session, permission and route values chosen for a spec.
+   *
+   * @param options Session and route overrides.
+   * @returns Providers describing the active user context.
+   */
+  function sessionProviders(options: SetupOptions): TestBedProvider[] {
+    const transferId = options.transferId ?? null;
+    return [
+      { provide: AuthService, useValue: { getBranchOid: () => options.sessionBranchOid ?? null } },
+      {
+        provide: PermissionService,
+        useValue: {
+          isRoot: () => options.isRoot ?? false,
+          hasAccessByLink: () => of(true)
+        }
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: {
+              get: (key: string) => (key === 'id' ? transferId : null)
+            }
+          }
+        }
+      }
+    ];
+  }
+
+  /**
+   * Provides the catalog services backed by the catalog spies.
+   *
+   * @returns Catalog service providers.
+   */
+  function catalogProviders(): TestBedProvider[] {
+    return [
+      { provide: BranchesService, useValue: { getBranches: getBranchesSpy } },
+      { provide: CompaniesService, useValue: { getActiveCompanies: getActiveCompaniesSpy } },
+      { provide: UnitOfMeasureCatalogService, useValue: { getActiveUnits: getUnitsSpy } }
+    ];
+  }
+
+  /**
+   * Provides product search and transfer services backed by their spies.
+   *
+   * @returns Product and transfer service providers.
+   */
+  function transferFlowProviders(): TestBedProvider[] {
+    return [
+      {
+        provide: ProductsService,
+        useValue: {
+          getProductByBarcode: getProductByBarcodeSpy,
+          getProductsByName: getProductsByNameSpy,
+          getProductByCode: getProductByCodeSpy
+        }
+      },
+      {
+        provide: ProductTransfersService,
+        useValue: {
+          createTransfer: createTransferSpy,
+          updateTransfer: updateTransferSpy,
+          getTransferById: getTransferByIdSpy
+        }
+      }
+    ];
+  }
+
+  /**
+   * Provides notifications, navigation, dialogs and testing infrastructure.
+   *
+   * @returns UI providers required by the standalone component.
+   */
+  function uiProviders(): TestBedProvider[] {
+    return [
+      { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
+      { provide: I18nService, useValue: { translate: (key: string) => translations[key] ?? key } },
+      { provide: Router, useValue: { navigate: routerNavigateSpy } },
+      { provide: MatDialog, useValue: { open: dialogOpenSpy } },
+      STORAGE_PORT_STUB_PROVIDER,
+      provideAnimationsAsync()
+    ];
+  }
+
+  /**
+   * Registers the component and every stubbed provider in the testing module.
+   *
+   * @param options Session and route overrides.
+   */
+  function configureTestBed(options: SetupOptions): void {
     TestBed.configureTestingModule({
       imports: [ProductTransferFormComponent],
       providers: [
-        { provide: AuthService, useValue: { getBranchOid: () => options.sessionBranchOid ?? null } },
-        { provide: BranchesService, useValue: { getBranches: getBranchesSpy } },
-        { provide: CompaniesService, useValue: { getActiveCompanies: getActiveCompaniesSpy } },
-        {
-          provide: PermissionService,
-          useValue: {
-            isRoot: () => options.isRoot ?? false,
-            hasAccessByLink: () => of(true)
-          }
-        },
-        { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
-        {
-          provide: ProductsService,
-          useValue: {
-            getProductByBarcode: getProductByBarcodeSpy,
-            getProductsByName: getProductsByNameSpy,
-            getProductByCode: getProductByCodeSpy
-          }
-        },
-        {
-          provide: ProductTransfersService,
-          useValue: {
-            createTransfer: createTransferSpy,
-            updateTransfer: updateTransferSpy,
-            getTransferById: getTransferByIdSpy
-          }
-        },
-        { provide: UnitOfMeasureCatalogService, useValue: { getActiveUnits: getUnitsSpy } },
-        { provide: I18nService, useValue: { translate: (key: string) => translations[key] ?? key } },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: {
-                get: (key: string) => (key === 'id' ? id : null)
-              }
-            }
-          }
-        },
-        { provide: Router, useValue: { navigate: routerNavigateSpy } },
-        { provide: MatDialog, useValue: { open: dialogOpenSpy } },
-        STORAGE_PORT_STUB_PROVIDER,
-        provideAnimationsAsync()
+        ...sessionProviders(options),
+        ...catalogProviders(),
+        ...transferFlowProviders(),
+        ...uiProviders()
       ]
     });
+  }
 
+  /**
+   * Applies the selected company and renders the form.
+   *
+   * @param options Company selection override.
+   */
+  function renderComponent(options: SetupOptions): void {
     TestBed.inject(CompanySelectionService).select(options.selectedCompanyOid ?? null);
     fixture = TestBed.createComponent(ProductTransferFormComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  /**
+   * Configures the component with stubbed application services.
+   *
+   * @param options Session, route and catalog overrides.
+   */
+  function setup(options: SetupOptions = {}): void {
+    createCatalogSpies(options);
+    createProductSpies();
+    createTransferSpies(options);
+    createUiSpies();
+    configureTestBed(options);
+    renderComponent(options);
   }
 
   afterEach(() => {
