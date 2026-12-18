@@ -1,5 +1,5 @@
 import { EnvironmentProviders, Provider } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -441,6 +441,7 @@ describe('ProductTransferFormComponent', () => {
     component.searchControl.controls.search.setValue('A');
     tick(PRODUCT_TRANSFERS_CONSTANTS.SEARCH.DEBOUNCE_MS);
     fixture.detectChanges();
+    flush();
 
     const result: HTMLButtonElement = fixture.nativeElement.querySelector('.search-results button');
     expect(result.textContent).toContain('7');
@@ -471,7 +472,7 @@ describe('ProductTransferFormComponent', () => {
     setup({ sessionBranchOid: 'b1' });
     component.onDestinationSelected('b2');
     component.addProduct(product);
-    component.onQuantityChange(0, '3');
+    component.onQuantityChange(0, 3);
 
     component.onTransfer();
 

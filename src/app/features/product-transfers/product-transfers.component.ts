@@ -90,7 +90,7 @@ export class ProductTransfersComponent implements OnInit {
   private nextCursor: string | null = null;
   private previousCursor: string | null = null;
   private pendingCursor: string | null = null;
-  private pendingDirection: CursorDirection = 'next';
+  private pendingDirection: CursorDirection = PRODUCT_TRANSFERS_CONSTANTS.PAGINATION.DIRECTION.NEXT;
 
   constructor() {
     const today = new Date();
@@ -204,7 +204,7 @@ export class ProductTransfersComponent implements OnInit {
       return;
     }
     this.pendingCursor = this.nextCursor;
-    this.pendingDirection = 'next';
+    this.pendingDirection = PRODUCT_TRANSFERS_CONSTANTS.PAGINATION.DIRECTION.NEXT;
     this.loadTransfers();
   }
 
@@ -216,7 +216,7 @@ export class ProductTransfersComponent implements OnInit {
       return;
     }
     this.pendingCursor = this.previousCursor;
-    this.pendingDirection = 'previous';
+    this.pendingDirection = PRODUCT_TRANSFERS_CONSTANTS.PAGINATION.DIRECTION.PREVIOUS;
     this.loadTransfers();
   }
 
@@ -243,7 +243,7 @@ export class ProductTransfersComponent implements OnInit {
    */
   private resetNavigation(): void {
     this.pendingCursor = null;
-    this.pendingDirection = 'next';
+    this.pendingDirection = PRODUCT_TRANSFERS_CONSTANTS.PAGINATION.DIRECTION.NEXT;
     this.nextCursor = null;
     this.previousCursor = null;
     this.hasNext.set(false);
@@ -279,7 +279,7 @@ export class ProductTransfersComponent implements OnInit {
    * @returns Origin branch name, or an em dash when it has no lines.
    */
   originBranchName(transfer: ProductTransfer): string {
-    return transfer.products[0]?.originBranchName ?? '—';
+    return transfer.products[0]?.originBranchName ?? PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
   }
 
   /**
@@ -289,7 +289,7 @@ export class ProductTransfersComponent implements OnInit {
    * @returns Destination branch name, or an em dash when it has no lines.
    */
   destinationBranchName(transfer: ProductTransfer): string {
-    return transfer.products[0]?.destinationBranchName ?? '—';
+    return transfer.products[0]?.destinationBranchName ?? PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
   }
 
   /**
@@ -300,7 +300,7 @@ export class ProductTransfersComponent implements OnInit {
    */
   formatDate(transfer: ProductTransfer): string {
     if (!transfer.createdDate) {
-      return '—';
+      return PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
     }
     return new Date(transfer.createdDate).toLocaleString(GENERAL_CONSTANTS.CURRENCY.LOCALE);
   }
@@ -309,7 +309,10 @@ export class ProductTransfersComponent implements OnInit {
    * Navigates to the create transfer form.
    */
   goToNewTransfer(): void {
-    this.router.navigate([`${PRODUCT_TRANSFERS_CONSTANTS.ROUTE}/new`]);
+    this.router.navigate([
+      PRODUCT_TRANSFERS_CONSTANTS.ROUTE,
+      PRODUCT_TRANSFERS_CONSTANTS.ROUTE_SEGMENTS.NEW
+    ]);
   }
 
   /**
@@ -318,7 +321,11 @@ export class ProductTransfersComponent implements OnInit {
    * @param transfer Transfer being edited.
    */
   openEdit(transfer: ProductTransfer): void {
-    this.router.navigate([`${PRODUCT_TRANSFERS_CONSTANTS.ROUTE}/edit`, transfer.id]);
+    this.router.navigate([
+      PRODUCT_TRANSFERS_CONSTANTS.ROUTE,
+      PRODUCT_TRANSFERS_CONSTANTS.ROUTE_SEGMENTS.EDIT,
+      transfer.id
+    ]);
   }
 
   /**
@@ -330,8 +337,8 @@ export class ProductTransfersComponent implements OnInit {
     this.dialog.open<ProductTransferDetailDialogComponent, ProductTransferDetailData>(
       ProductTransferDetailDialogComponent,
       {
-        width: '760px',
-        maxWidth: '95vw',
+        width: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DETAILS.WIDTH,
+        maxWidth: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DETAILS.MAX_WIDTH,
         data: { transfer }
       }
     );

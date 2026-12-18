@@ -45,12 +45,21 @@ import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/
 import { Branch } from '@core/domain/models/branch.model';
 import { Company } from '@core/domain/models/company.model';
 import { Product } from '@core/domain/models/product.model';
-import { ProductTransferItem } from '@core/domain/models/product-transfer.model';
+import { ProductTransfer, ProductTransferItem } from '@core/domain/models/product-transfer.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers.constants';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
 import { resolveTransferUnit } from '../product-transfer-units.utils';
+
+/**
+ * Validated route and quantity shared by every line of one product addition.
+ */
+interface TransferLineContext {
+  readonly quantity: number;
+  readonly originOid: string;
+  readonly destinationOid: string;
+}
 
 /**
  * Create/edit form for product transfers.
@@ -108,6 +117,7 @@ export class ProductTransferFormComponent implements OnInit {
   readonly canSelectCompany = this.permissionService.isRoot();
   readonly displayedColumns = ['quantity', 'product', 'actions'];
   readonly moduleRoute = PRODUCT_TRANSFERS_CONSTANTS.ROUTE;
+  readonly emptyValue = PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
 
   readonly companies = signal<Company[]>([]);
   readonly companyOid = this.companySelection.companyOid;
@@ -127,9 +137,9 @@ export class ProductTransferFormComponent implements OnInit {
   readonly hasNoBranches = signal(false);
 
   readonly searchControl = this.fb.nonNullable.group({ search: '' });
-  readonly quantityControl = this.fb.nonNullable.control(1, [
+  readonly quantityControl = this.fb.nonNullable.control<number>(PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.DEFAULT, [
     Validators.required,
-    Validators.min(1)
+    Validators.min(PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.MIN)
   ]);
 
   /** Branches that can receive the transfer, excluding the origin branch. */
@@ -386,7 +396,7 @@ export class ProductTransferFormComponent implements OnInit {
 
       if (companyOid) {
         this.initializeCompanyData();
-        setTimeout(() => this.searchInput()?.nativeElement.focus());
+        this.focusSearch();
       }
     });
   }
@@ -516,7 +526,6 @@ export class ProductTransferFormComponent implements OnInit {
       switchMap((product) => {
         if (product) {
           this.addProduct(product);
-          this.clearSearchInput();
           this.isSearching.set(false);
           return of(void 0);
         }
@@ -595,7 +604,6 @@ export class ProductTransferFormComponent implements OnInit {
    */
   selectSearchResult(product: Product): void {
     this.addProduct(product);
-    this.clearSearchInput();
   }
 
   /**
@@ -607,47 +615,91 @@ export class ProductTransferFormComponent implements OnInit {
    * @param product Product to transfer.
    */
   addProduct(product: Product): void {
+    const context = this.resolveLineContext();
+    if (!context) {
+      return;
+    }
+
+    const line = this.buildLine(product, context);
+    if (!line) {
+      return;
+    }
+
+    this.mergeLine(line);
+    this.resetProductEntry();
+  }
+
+  /**
+   * Validates the quantity and branch pair shared by the new line.
+   *
+   * @returns Route context, or null when product entry is not possible.
+   */
+  private resolveLineContext(): TransferLineContext | null {
     const quantity = this.resolvePendingQuantity();
     const originOid = this.originBranchOid();
     const destinationOid = this.destinationBranchOid();
 
     if (quantity <= 0 || !originOid || !destinationOid) {
-      return;
+      return null;
     }
 
+    return { quantity, originOid, destinationOid };
+  }
+
+  /**
+   * Resolves the unit and snapshots the route into a new draft line.
+   *
+   * @param product Product to transfer.
+   * @param context Validated quantity and branch pair.
+   * @returns Draft line, or null when no active unit is available.
+   */
+  private buildLine(product: Product, context: TransferLineContext): ProductTransferLineDraft | null {
     const unit = resolveTransferUnit(product, this.units());
     if (!unit) {
       this.notifications.error(
         this.i18nService.translate(PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.ERROR_LOADING_UNITS)
       );
+      return null;
+    }
+
+    return {
+      product,
+      quantity: context.quantity,
+      unitOfMeasureOid: unit.oid,
+      unitOfMeasureName: unit.name,
+      originBranchOid: context.originOid,
+      originBranchName: this.originBranchName(),
+      destinationBranchOid: context.destinationOid,
+      destinationBranchName: this.destinationBranchName()
+    };
+  }
+
+  /**
+   * Appends a line or adds its quantity to the existing product line.
+   *
+   * @param line Draft line to include in the transfer.
+   */
+  private mergeLine(line: ProductTransferLineDraft): void {
+    const existingIndex = this.lines().findIndex((current) => current.product.id === line.product.id);
+    if (existingIndex < 0) {
+      this.lines.update((lines) => [...lines, line]);
       return;
     }
 
-    const existingIndex = this.lines().findIndex((line) => line.product.id === product.id);
-    const line: ProductTransferLineDraft = {
-      product,
-      quantity,
-      unitOfMeasureOid: unit.oid,
-      unitOfMeasureName: unit.name,
-      originBranchOid: originOid,
-      originBranchName: this.originBranchName(),
-      destinationBranchOid: destinationOid,
-      destinationBranchName: this.destinationBranchName()
-    };
+    this.lines.update((lines) =>
+      lines.map((current, index) =>
+        index === existingIndex
+          ? { ...current, quantity: current.quantity + line.quantity }
+          : current
+      )
+    );
+  }
 
-    if (existingIndex >= 0) {
-      this.lines.update((lines) =>
-        lines.map((current, index) =>
-          index === existingIndex
-            ? { ...current, quantity: current.quantity + quantity }
-            : current
-        )
-      );
-    } else {
-      this.lines.update((lines) => [...lines, line]);
-    }
-
-    this.quantityControl.setValue(1);
+  /**
+   * Restores the entry controls after a product has been added.
+   */
+  private resetProductEntry(): void {
+    this.quantityControl.setValue(PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.DEFAULT);
     this.clearSearchInput();
   }
 
@@ -657,23 +709,35 @@ export class ProductTransferFormComponent implements OnInit {
    * @returns Pending quantity, or zero when the field is invalid.
    */
   private resolvePendingQuantity(): number {
-    const value = Number(this.quantityControl.value);
-    if (!Number.isFinite(value) || value <= 0) {
+    const quantity = this.normalizeQuantity(this.quantityControl.value, 0);
+    if (quantity < PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.MIN) {
       this.quantityControl.markAsTouched();
       return 0;
     }
-    return Math.floor(value);
+    return quantity;
+  }
+
+  /**
+   * Converts a numeric input into a positive integer, or its fallback.
+   *
+   * @param value Raw numeric value.
+   * @param fallback Value returned when the input is not a positive number.
+   * @returns Positive integer, or the fallback.
+   */
+  private normalizeQuantity(value: number, fallback: number): number {
+    return Number.isFinite(value) && value >= PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.MIN
+      ? Math.floor(value)
+      : fallback;
   }
 
   /**
    * Updates the quantity of one line.
    *
    * @param index Line position.
-   * @param value Raw input value.
+   * @param value Quantity entered in the numeric input.
    */
-  onQuantityChange(index: number, value: string | number): void {
-    const parsed = Number(value);
-    const quantity = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 1;
+  onQuantityChange(index: number, value: number): void {
+    const quantity = this.normalizeQuantity(value, PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.DEFAULT);
 
     this.lines.update((lines) =>
       lines.map((line, position) => (position === index ? { ...line, quantity } : line))
@@ -728,7 +792,7 @@ export class ProductTransferFormComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.submit();
+          this.saveTransfer();
         }
       });
   }
@@ -736,54 +800,106 @@ export class ProductTransferFormComponent implements OnInit {
   /**
    * Sends the create or update request using the exact backend payload shape.
    */
-  private submit(): void {
-    const model: ProductTransferFormModel = {
-      companyOid: this.companyOid() ?? undefined,
-      lines: this.lines()
-    };
-    const request$ = this.isEdit && this.transferId
+  private saveTransfer(): void {
+    this.isSaving.set(true);
+    this.buildSaveRequest()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.handleSaveSuccess(),
+        error: (error: unknown) => this.handleSaveError(error)
+      });
+  }
+
+  /**
+   * Chooses the create or update use case for the current form model.
+   *
+   * @returns Observable resolving the saved transfer.
+   */
+  private buildSaveRequest(): Observable<ApiResponse<ProductTransfer>> {
+    const model = this.buildFormModel();
+    const companyOid = this.companyOid() ?? undefined;
+
+    return this.isEdit && this.transferId
       ? this.productTransfersService.updateTransfer(
           this.transferId,
           toUpdateProductTransferRequest(model),
-          this.companyOid() ?? undefined
+          companyOid
         )
       : this.productTransfersService.createTransfer(toCreateProductTransferRequest(model));
+  }
 
-    this.isSaving.set(true);
-    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.isSaving.set(false);
-        this.notifications.success(
-          this.i18nService.translate(
-            this.isEdit
-              ? PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.UPDATED
-              : PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.CREATED
-          )
-        );
-        if (this.isEdit) {
-          this.router.navigate([PRODUCT_TRANSFERS_CONSTANTS.ROUTE]);
-          return;
-        }
+  /**
+   * Projects the current lines into the backend form model.
+   *
+   * @returns Company scope and draft lines of the transfer.
+   */
+  private buildFormModel(): ProductTransferFormModel {
+    return {
+      companyOid: this.companyOid() ?? undefined,
+      lines: this.lines()
+    };
+  }
 
-        // Keep the resolved company and route so the operator can immediately
-        // assemble another transfer without reloading any catalog.
-        this.clearTransfer();
-        setTimeout(() => this.searchInput()?.nativeElement.focus());
-      },
-      error: (error: unknown) => {
-        this.isSaving.set(false);
-        this.notifications.error(
-          extractApiErrorMessage(
-            error,
-            this.i18nService.translate(
-              this.isEdit
-                ? PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.ERROR_UPDATING
-                : PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.ERROR_CREATING
-            )
-          )
-        );
-      }
-    });
+  /**
+   * Notifies the saved transfer and resets or leaves the form as appropriate.
+   */
+  private handleSaveSuccess(): void {
+    this.isSaving.set(false);
+    this.notifications.success(this.i18nService.translate(this.successMessageKey()));
+
+    if (this.isEdit) {
+      this.goBackToList();
+      return;
+    }
+
+    // Keep the resolved company and route so the operator can immediately
+    // assemble another transfer without reloading any catalog.
+    this.clearTransfer();
+    this.focusSearch();
+  }
+
+  /**
+   * Notifies a failed save with the operation specific fallback message.
+   *
+   * @param error Error returned by the backend.
+   */
+  private handleSaveError(error: unknown): void {
+    this.isSaving.set(false);
+    this.notifications.error(
+      extractApiErrorMessage(error, this.i18nService.translate(this.errorMessageKey()))
+    );
+  }
+
+  /**
+   * @returns Translation key for a successful create or update.
+   */
+  private successMessageKey(): string {
+    return this.isEdit
+      ? PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.UPDATED
+      : PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.CREATED;
+  }
+
+  /**
+   * @returns Translation key for a failed create or update.
+   */
+  private errorMessageKey(): string {
+    return this.isEdit
+      ? PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.ERROR_UPDATING
+      : PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.ERROR_CREATING;
+  }
+
+  /**
+   * Returns to the transfer list.
+   */
+  private goBackToList(): void {
+    this.router.navigate([PRODUCT_TRANSFERS_CONSTANTS.ROUTE]);
+  }
+
+  /**
+   * Focuses the product search after the current view has settled.
+   */
+  private focusSearch(): void {
+    setTimeout(() => this.searchInput()?.nativeElement.focus());
   }
 
   /**
@@ -802,7 +918,7 @@ export class ProductTransferFormComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.router.navigate([PRODUCT_TRANSFERS_CONSTANTS.ROUTE]);
+          this.goBackToList();
         }
       });
   }
@@ -828,7 +944,7 @@ export class ProductTransferFormComponent implements OnInit {
   private clearTransfer(): void {
     this.lines.set([]);
     this.clearSearchInput();
-    this.quantityControl.setValue(1);
+    this.quantityControl.setValue(PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.DEFAULT);
     this.syncEntryControls();
   }
 
@@ -841,7 +957,7 @@ export class ProductTransferFormComponent implements OnInit {
     this.lines.set([]);
     this.clearSearchInput();
     this.hasNoBranches.set(false);
-    this.quantityControl.setValue(1);
+    this.quantityControl.setValue(PRODUCT_TRANSFERS_CONSTANTS.QUANTITY.DEFAULT);
 
     if (!this.isOriginLocked) {
       this.originBranchOid.set(null);

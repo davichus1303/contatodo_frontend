@@ -6,6 +6,7 @@ import { MatTableModule } from '@angular/material/table';
 import { ProductTransfer } from '@core/domain/models/product-transfer.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers.constants';
 
 /**
  * Data handed to the product transfer detail dialog.
@@ -30,6 +31,7 @@ export class ProductTransferDetailDialogComponent {
   readonly i18nService = inject(I18nService);
 
   readonly displayedColumns = GENERAL_CONSTANTS.TABLE_COLUMNS.PRODUCT_TRANSFER;
+  readonly emptyValue = PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
 
   /**
    * Formats the creation date for display, or a dash when absent.
@@ -38,7 +40,7 @@ export class ProductTransferDetailDialogComponent {
    */
   createdDate(): string {
     if (!this.data.transfer.createdDate) {
-      return '—';
+      return PRODUCT_TRANSFERS_CONSTANTS.DISPLAY.EMPTY_VALUE;
     }
     return new Date(this.data.transfer.createdDate).toLocaleString(GENERAL_CONSTANTS.CURRENCY.LOCALE);
   }

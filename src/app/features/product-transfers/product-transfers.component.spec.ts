@@ -181,7 +181,7 @@ describe('ProductTransfersComponent', () => {
     const buttons: NodeListOf<HTMLButtonElement> = fixture.nativeElement.querySelectorAll('.card-actions button');
     buttons[0].click();
 
-    expect(routerNavigateSpy).toHaveBeenCalledWith(['/product-transfer/edit', 't1']);
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/product-transfer', 'edit', 't1']);
   });
 
   it('should open the read-only detail dialog from the card action', () => {

@@ -34,7 +34,7 @@
       @if (isOriginLocked()) {
         <div class="branch-badge">
           <span class="field-label">{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN') }}:</span>
-          <strong>{{ originBranchName() || '—' }}</strong>
+          <strong>{{ originBranchName() || emptyValue }}</strong>
         </div>
       } @else {
         <mat-form-field appearance="outline">
@@ -122,7 +122,7 @@
               min="1"
               class="line-quantity"
               [value]="line.quantity"
-              (change)="onQuantityChange(index, $any($event.target).value)"
+              (change)="onQuantityChange(index, $any($event.target).valueAsNumber)"
             />
           </td>
         </ng-container>
