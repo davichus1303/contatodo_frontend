@@ -345,10 +345,10 @@ export class ProductTransfersComponent implements OnInit {
    */
   confirmDelete(transfer: ProductTransfer): void {
     const dialogRef = openConfirmationDialog(this.dialog, {
-      titleKey: 'PRODUCT_TRANSFERS.DELETE.TITLE',
-      messageKey: 'PRODUCT_TRANSFERS.DELETE.MESSAGE',
-      cancelKey: 'PRODUCT_TRANSFERS.ACTIONS.CANCEL',
-      confirmKey: 'PRODUCT_TRANSFERS.ACTIONS.DELETE',
+      titleKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DELETE.TITLE,
+      messageKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DELETE.MESSAGE,
+      cancelKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DELETE.CANCEL,
+      confirmKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.DELETE.CONFIRM,
       messageParams: { id: transfer.id }
     });
 
@@ -373,7 +373,9 @@ export class ProductTransfersComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.notifications.success(this.i18nService.translate('PRODUCT_TRANSFERS.DELETED'));
+          this.notifications.success(
+            this.i18nService.translate(PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.DELETED)
+          );
           this.reloadFromFirstPage();
         },
         error: (error: unknown) =>

@@ -1,6 +1,9 @@
 import { DomainError, domainError } from '../errors/domain-error';
 import { err, ok, Result } from '../result';
 import { isFiniteNumber, isNonEmptyString, isRecord, optionalString } from '../validation/primitive.rules';
+import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers.constants';
+
+const ERRORS = PRODUCT_TRANSFERS_CONSTANTS.MODEL.ERRORS;
 
 /**
  * Product line of a transfer between two branches of the same company.
@@ -42,7 +45,7 @@ export interface ProductTransfer {
  */
 export function createProductTransferItem(raw: unknown): Result<ProductTransferItem, readonly DomainError[]> {
   if (!isRecord(raw)) {
-    return err([domainError('productTransferItem', 'Product transfer item payload must be an object.')]);
+    return err([domainError('productTransferItem', ERRORS.ITEM_PAYLOAD_MUST_BE_OBJECT)]);
   }
 
   const errors: DomainError[] = [];
@@ -55,19 +58,19 @@ export function createProductTransferItem(raw: unknown): Result<ProductTransferI
     'destinationBranchName'
   ] as const) {
     if (!isNonEmptyString(raw[field])) {
-      errors.push(domainError(field, `Product transfer item ${field} must be a non-empty string.`));
+      errors.push(domainError(field, ERRORS.ITEM_FIELD_MUST_BE_NON_EMPTY_STRING(field)));
     }
   }
 
   const quantity = raw['quantity'];
   if (!isFiniteNumber(quantity) || !Number.isInteger(quantity) || quantity <= 0) {
-    errors.push(domainError('quantity', 'Product transfer item quantity must be a positive integer.'));
+    errors.push(domainError('quantity', ERRORS.ITEM_QUANTITY_MUST_BE_POSITIVE_INTEGER));
   }
 
   for (const field of ['unitOfMeasureOid', 'unitName'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
-      errors.push(domainError(field, `Product transfer item ${field} must be a string when present.`));
+      errors.push(domainError(field, ERRORS.ITEM_FIELD_MUST_BE_STRING_WHEN_PRESENT(field)));
     }
   }
 
@@ -100,29 +103,29 @@ export function createProductTransferItem(raw: unknown): Result<ProductTransferI
  */
 export function createProductTransfer(raw: unknown): Result<ProductTransfer, readonly DomainError[]> {
   if (!isRecord(raw)) {
-    return err([domainError('productTransfer', 'Product transfer payload must be an object.')]);
+    return err([domainError('productTransfer', ERRORS.PAYLOAD_MUST_BE_OBJECT)]);
   }
 
   const errors: DomainError[] = [];
   if (!isNonEmptyString(raw['id'])) {
-    errors.push(domainError('id', 'Product transfer id must be a non-empty string.'));
+    errors.push(domainError('id', ERRORS.ID_MUST_BE_NON_EMPTY_STRING));
   }
 
   for (const field of ['byUserOid', 'companyOid', 'createdDate', 'updatedDate'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
-      errors.push(domainError(field, `Product transfer ${field} must be a string when present.`));
+      errors.push(domainError(field, ERRORS.FIELD_MUST_BE_STRING_WHEN_PRESENT(field)));
     }
   }
 
   const isDeleted = raw['isDeleted'];
   if (isDeleted !== undefined && isDeleted !== null && typeof isDeleted !== 'boolean') {
-    errors.push(domainError('isDeleted', 'Product transfer isDeleted must be a boolean when present.'));
+    errors.push(domainError('isDeleted', ERRORS.IS_DELETED_MUST_BE_BOOLEAN));
   }
 
   const products: ProductTransferItem[] = [];
   if (!Array.isArray(raw['products'])) {
-    errors.push(domainError('products', 'Product transfer products must be an array.'));
+    errors.push(domainError('products', ERRORS.PRODUCTS_MUST_BE_ARRAY));
   } else {
     raw['products'].forEach((item, index) => {
       const mapped = createProductTransferItem(item);

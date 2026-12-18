@@ -3,6 +3,9 @@ import { ProductTransfer, createProductTransfer } from '../../domain/models/prod
 import { err, ok, Result } from '../../domain/result';
 import { isBoolean, isFiniteNumber, isRecord } from '../../domain/validation/primitive.rules';
 import { ProductTransferPage } from '../dto/product-transfer-page.dto';
+import { PRODUCT_TRANSFERS_CONSTANTS } from '@shared/constants/product-transfers.constants';
+
+const ERRORS = PRODUCT_TRANSFERS_CONSTANTS.MAPPER.ERRORS;
 
 /**
  * Maps a raw product transfer collection payload to validated domain transfers.
@@ -20,7 +23,7 @@ export function mapProductTransfers(
   field = 'productTransfers'
 ): Result<ProductTransfer[], readonly DomainError[]> {
   if (!Array.isArray(raw)) {
-    return err([domainError(field, 'Product transfers payload must be an array.')]);
+    return err([domainError(field, ERRORS.COLLECTION_MUST_BE_ARRAY)]);
   }
 
   const transfers: ProductTransfer[] = [];
@@ -56,7 +59,7 @@ export function mapProductTransfers(
  */
 export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage, readonly DomainError[]> {
   if (!isRecord(raw)) {
-    return err([domainError('page', 'Product transfer page payload must be an object.')]);
+    return err([domainError('page', ERRORS.PAGE_PAYLOAD_MUST_BE_OBJECT)]);
   }
 
   const errors: DomainError[] = [];
@@ -67,14 +70,14 @@ export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage
 
   const size = raw['size'];
   if (!isFiniteNumber(size)) {
-    errors.push(domainError('size', 'Product transfer page size must be a finite number.'));
+    errors.push(domainError('size', ERRORS.PAGE_SIZE_MUST_BE_FINITE_NUMBER));
   }
 
   const flags: Record<'hasNext' | 'hasPrevious', boolean> = { hasNext: false, hasPrevious: false };
   for (const field of ['hasNext', 'hasPrevious'] as const) {
     const value = raw[field];
     if (!isBoolean(value)) {
-      errors.push(domainError(field, `Product transfer page ${field} must be a boolean.`));
+      errors.push(domainError(field, ERRORS.PAGE_FIELD_MUST_BE_BOOLEAN(field)));
     } else {
       flags[field] = value;
     }
@@ -87,7 +90,7 @@ export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage
   for (const field of ['nextCursor', 'previousCursor'] as const) {
     const value = raw[field];
     if (value !== null && value !== undefined && typeof value !== 'string') {
-      errors.push(domainError(field, `Product transfer page ${field} must be a string or null.`));
+      errors.push(domainError(field, ERRORS.PAGE_FIELD_MUST_BE_STRING_OR_NULL(field)));
     } else {
       cursors[field] = value ?? null;
     }

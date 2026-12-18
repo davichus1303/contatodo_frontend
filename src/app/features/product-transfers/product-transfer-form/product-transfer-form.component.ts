@@ -102,8 +102,8 @@ export class ProductTransferFormComponent implements OnInit {
 
   readonly isEdit = this.transferId !== null;
   readonly titleKey = this.isEdit
-    ? 'PRODUCT_TRANSFERS.EDIT.TITLE'
-    : 'PRODUCT_TRANSFERS.CREATE.TITLE';
+    ? PRODUCT_TRANSFERS_CONSTANTS.TITLES.EDIT
+    : PRODUCT_TRANSFERS_CONSTANTS.TITLES.CREATE;
   readonly canSelectCompany = this.permissionService.isRoot();
   readonly displayedColumns = ['quantity', 'product', 'actions'];
   readonly moduleRoute = PRODUCT_TRANSFERS_CONSTANTS.ROUTE;
@@ -706,10 +706,10 @@ export class ProductTransferFormComponent implements OnInit {
     }
 
     const dialogRef = openConfirmationDialog(this.dialog, {
-      titleKey: 'PRODUCT_TRANSFERS.CONFIRM.TITLE',
-      messageKey: 'PRODUCT_TRANSFERS.CONFIRM.MESSAGE',
-      cancelKey: 'PRODUCT_TRANSFERS.ACTIONS.CANCEL',
-      confirmKey: 'PRODUCT_TRANSFERS.ACTIONS.TRANSFER',
+      titleKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CONFIRM.TITLE,
+      messageKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CONFIRM.MESSAGE,
+      cancelKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CONFIRM.CANCEL,
+      confirmKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CONFIRM.CONFIRM,
       messageParams: { branch: this.destinationBranchName() }
     });
 
@@ -746,8 +746,8 @@ export class ProductTransferFormComponent implements OnInit {
         this.notifications.success(
           this.i18nService.translate(
             this.isEdit
-              ? 'PRODUCT_TRANSFERS.UPDATED'
-              : 'PRODUCT_TRANSFERS.CREATED'
+              ? PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.UPDATED
+              : PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.CREATED
           )
         );
         if (this.isEdit) {
@@ -781,10 +781,10 @@ export class ProductTransferFormComponent implements OnInit {
    */
   onCancel(): void {
     const dialogRef = openConfirmationDialog(this.dialog, {
-      titleKey: 'PRODUCT_TRANSFERS.CANCEL.TITLE',
-      messageKey: 'PRODUCT_TRANSFERS.CANCEL.MESSAGE',
-      cancelKey: 'PRODUCT_TRANSFERS.CANCEL.KEEP',
-      confirmKey: 'PRODUCT_TRANSFERS.CANCEL.DISCARD'
+      titleKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CANCEL.TITLE,
+      messageKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CANCEL.MESSAGE,
+      cancelKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CANCEL.KEEP,
+      confirmKey: PRODUCT_TRANSFERS_CONSTANTS.DIALOGS.CANCEL.DISCARD
     });
 
     dialogRef
