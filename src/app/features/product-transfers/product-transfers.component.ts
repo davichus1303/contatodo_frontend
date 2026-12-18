@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { applyCompanySelection } from '@core/application/companies/company-selection.utils';
 import { CursorDirection } from '@core/application/dto/acquisition-page.dto';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
@@ -74,7 +75,7 @@ export class ProductTransfersComponent implements OnInit {
 
   readonly transfers = signal<ProductTransfer[]>([]);
   readonly companies = signal<Company[]>([]);
-  readonly companyOid = signal<string | null>(null);
+  readonly companyOid = this.companySelection.companyOid;
   readonly isLoading = signal<boolean>(false);
   readonly hasNext = signal<boolean>(false);
   readonly hasPrevious = signal<boolean>(false);
@@ -100,11 +101,9 @@ export class ProductTransfersComponent implements OnInit {
   }
 
   /**
-   * Restores the inherited company selection and loads its transfers.
+   * Loads the transfers of the inherited company selection.
    */
   ngOnInit(): void {
-    this.companyOid.set(this.companySelection.companyOid());
-
     if (this.canSelectCompany) {
       this.loadCompanies();
     }
@@ -145,16 +144,16 @@ export class ProductTransfersComponent implements OnInit {
    * @param companyOid Selected company identifier, or null to clear it.
    */
   onCompanySelected(companyOid: string | null): void {
-    this.companyOid.set(companyOid);
-    this.companySelection.select(companyOid);
-    this.resetNavigation();
+    applyCompanySelection(this.companySelection, companyOid, () => {
+      this.resetNavigation();
 
-    if (companyOid) {
-      this.loadTransfers();
-      return;
-    }
+      if (companyOid) {
+        this.loadTransfers();
+        return;
+      }
 
-    this.transfers.set([]);
+      this.transfers.set([]);
+    });
   }
 
   /**

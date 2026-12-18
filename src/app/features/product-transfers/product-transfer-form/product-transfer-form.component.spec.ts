@@ -427,6 +427,27 @@ describe('ProductTransferFormComponent', () => {
     expect(component.searchControl.controls.search.value).toBe('');
   }));
 
+  it('should show the origin branch stock instead of the product code in suggestions', fakeAsync(() => {
+    setup({ sessionBranchOid: 'b1' });
+    component.onDestinationSelected('b2');
+    const suggested: Product = {
+      ...product,
+      branches: [{ branchOid: 'b1', branchName: 'Norte', quantity: 7 }]
+    };
+    getProductsByNameSpy.and.returnValue(
+      of({ status: 200, message: 'OK', data: [suggested] } as ApiResponse<Product[]>)
+    );
+
+    component.searchControl.controls.search.setValue('A');
+    tick(PRODUCT_TRANSFERS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+    fixture.detectChanges();
+
+    const result: HTMLButtonElement = fixture.nativeElement.querySelector('.search-results button');
+    expect(result.textContent).toContain('7');
+    expect(result.textContent).not.toContain(product.code);
+    expect(component.originBranchStock(suggested)).toBe(7);
+  }));
+
   it('should merge repeated products so the backend never sees duplicate lines', fakeAsync(() => {
     setup({ sessionBranchOid: 'b1' });
     component.onDestinationSelected('b2');

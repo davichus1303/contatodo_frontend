@@ -940,6 +940,7 @@
       "PRODUCTS": "Productos",
       "PRODUCT": "Producto",
       "QUANTITY": "Cantidad",
+      "ORIGIN_STOCK": "Stock en origen",
       "UNIT": "Unidad de medida",
       "DATE": "Fecha",
       "SEARCH_PLACEHOLDER": "Buscar por código de barras o nombre"

@@ -95,7 +95,10 @@
           @for (product of searchResults(); track product.id) {
             <button mat-stroked-button type="button" (click)="selectSearchResult(product)">
               <span class="result-name">{{ product.name }}</span>
-              <span class="result-code">{{ product.code }}</span>
+              <span class="result-stock">
+                {{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN_STOCK') }}:
+                {{ originBranchStock(product) }}
+              </span>
             </button>
           }
         </div>

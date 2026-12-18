@@ -26,6 +26,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { BranchesService } from '@core/application/branches/branches.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { applyCompanySelection } from '@core/application/companies/company-selection.utils';
 import {
   ProductTransferFormModel,
   ProductTransferLineDraft
@@ -109,7 +110,7 @@ export class ProductTransferFormComponent implements OnInit {
   readonly moduleRoute = PRODUCT_TRANSFERS_CONSTANTS.ROUTE;
 
   readonly companies = signal<Company[]>([]);
-  readonly companyOid = signal<string | null>(this.companySelection.companyOid());
+  readonly companyOid = this.companySelection.companyOid;
   readonly branches = signal<Branch[]>([]);
   readonly units = signal<readonly UnitOfMeasure[]>([]);
   readonly originBranchOid = signal<string | null>(null);
@@ -380,18 +381,14 @@ export class ProductTransferFormComponent implements OnInit {
    * @param companyOid Selected company identifier, or null to clear it.
    */
   onCompanySelected(companyOid: string | null): void {
-    if (companyOid === this.companyOid()) {
-      return;
-    }
+    applyCompanySelection(this.companySelection, companyOid, () => {
+      this.resetForm();
 
-    this.companyOid.set(companyOid);
-    this.companySelection.select(companyOid);
-    this.resetForm();
-
-    if (companyOid) {
-      this.initializeCompanyData();
-      setTimeout(() => this.searchInput()?.nativeElement.focus());
-    }
+      if (companyOid) {
+        this.initializeCompanyData();
+        setTimeout(() => this.searchInput()?.nativeElement.focus());
+      }
+    });
   }
 
   /**
@@ -574,6 +571,21 @@ export class ProductTransferFormComponent implements OnInit {
           return of(void 0);
         })
       );
+  }
+
+  /**
+   * Stock of a suggested product in the branch that sends the transfer.
+   *
+   * @param product Suggested product.
+   * @returns Quantity held by the user's or selected origin branch, or zero.
+   */
+  originBranchStock(product: Product): number {
+    const originOid = this.originBranchOid();
+    if (!originOid) {
+      return 0;
+    }
+
+    return product.branches?.find((branch) => branch.branchOid === originOid)?.quantity ?? 0;
   }
 
   /**
