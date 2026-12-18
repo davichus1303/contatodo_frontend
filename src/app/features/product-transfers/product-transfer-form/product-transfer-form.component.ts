@@ -262,13 +262,16 @@ export class ProductTransferFormComponent implements OnInit {
   }
 
   /**
-   * Loads the active branches returned by the backend for the resolved company.
+   * Loads the non-deleted branches of the resolved company.
+   *
+   * <p>Every branch is loaded, like the sale form does, so the origin branch
+   * carried by the session token always resolves even when it is inactive.</p>
    *
    * @param onLoaded Callback invoked after the branch state is settled.
    */
   private loadBranches(onLoaded?: () => void): void {
     this.branchesService
-      .getActiveBranches(this.companyOid() ?? undefined)
+      .getBranches(this.companyOid() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
