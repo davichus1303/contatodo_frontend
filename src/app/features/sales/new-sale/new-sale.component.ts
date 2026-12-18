@@ -268,7 +268,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Loads every non-deleted branch of the resolved company.
+   * Loads the active, non-deleted branches of the resolved company.
    *
    * <p>For a session already tied to a company the backend resolves it from
    * the token, so no company identifier is sent. A root session only reaches
@@ -276,7 +276,7 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    */
   private loadBranches(): void {
     this.branchesService
-      .getBranches(this.companyOid() ?? undefined)
+      .getActiveBranches(this.companyOid() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {

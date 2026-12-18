@@ -58,6 +58,26 @@ describe('BranchesService', () => {
     expect(httpMock.get).toHaveBeenCalledWith(BRANCHES_URL, {});
   });
 
+  it('should fetch active branches from the dedicated endpoint', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawBranch] }));
+
+    let branches: Branch[] = [];
+    service.getActiveBranches('company-1').subscribe((response) => (branches = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${BRANCHES_URL}/active`, {
+      params: { companyOid: 'company-1' }
+    });
+    expect(branches[0].id).toBe('b1');
+  });
+
+  it('should omit the company parameter for a session-scoped active read', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawBranch] }));
+
+    service.getActiveBranches().subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${BRANCHES_URL}/active`, {});
+  });
+
   it('should emit through the error channel when a branch violates the contract', () => {
     httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [{ id: '', name: 'Sucursal' }] }));
 
