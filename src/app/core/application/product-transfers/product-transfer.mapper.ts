@@ -73,7 +73,31 @@ export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage
     errors.push(domainError('size', ERRORS.PAGE_SIZE_MUST_BE_FINITE_NUMBER));
   }
 
-  const flags: Record<'hasNext' | 'hasPrevious', boolean> = { hasNext: false, hasPrevious: false };
+  const flags = mapPageFlags(raw, errors);
+  const cursors = mapPageCursors(raw, errors);
+
+  if (errors.length > 0 || !content.ok || !isFiniteNumber(size)) {
+    return err(errors);
+  }
+
+  return ok({ content: content.value, size, ...flags, ...cursors });
+}
+
+/**
+ * Validates the boolean navigation flags of a page payload.
+ *
+ * @param raw Page payload record.
+ * @param errors Collector that accumulates every violation found.
+ * @returns Flag values, defaulting to false for invalid entries.
+ */
+function mapPageFlags(
+  raw: Record<string, unknown>,
+  errors: DomainError[]
+): Pick<ProductTransferPage, 'hasNext' | 'hasPrevious'> {
+  const flags: Pick<ProductTransferPage, 'hasNext' | 'hasPrevious'> = {
+    hasNext: false,
+    hasPrevious: false
+  };
   for (const field of ['hasNext', 'hasPrevious'] as const) {
     const value = raw[field];
     if (!isBoolean(value)) {
@@ -82,8 +106,21 @@ export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage
       flags[field] = value;
     }
   }
+  return flags;
+}
 
-  const cursors: Record<'nextCursor' | 'previousCursor', string | null> = {
+/**
+ * Validates the keyset cursors of a page payload.
+ *
+ * @param raw Page payload record.
+ * @param errors Collector that accumulates every violation found.
+ * @returns Cursor values, defaulting to null for absent or invalid entries.
+ */
+function mapPageCursors(
+  raw: Record<string, unknown>,
+  errors: DomainError[]
+): Pick<ProductTransferPage, 'nextCursor' | 'previousCursor'> {
+  const cursors: Pick<ProductTransferPage, 'nextCursor' | 'previousCursor'> = {
     nextCursor: null,
     previousCursor: null
   };
@@ -95,17 +132,5 @@ export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage
       cursors[field] = value ?? null;
     }
   }
-
-  if (errors.length > 0 || !content.ok || !isFiniteNumber(size)) {
-    return err(errors);
-  }
-
-  return ok({
-    content: content.value,
-    size,
-    hasNext: flags['hasNext'],
-    hasPrevious: flags['hasPrevious'],
-    nextCursor: cursors['nextCursor'],
-    previousCursor: cursors['previousCursor']
-  });
+  return cursors;
 }
