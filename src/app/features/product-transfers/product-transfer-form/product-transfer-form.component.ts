@@ -251,22 +251,20 @@ export class ProductTransferFormComponent implements OnInit {
   }
 
   /**
-   * Loads the active branches of the resolved company.
+   * Loads the active branches returned by the backend for the resolved company.
    *
    * @param onLoaded Callback invoked after the branch state is settled.
    */
   private loadBranches(onLoaded?: () => void): void {
     this.branchesService
-      .getBranches(this.companyOid() ?? undefined)
+      .getActiveBranches(this.companyOid() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          const active = (response.data ?? []).filter(
-            (branch) => branch.isActive && !branch.isDelete
-          );
-          this.branches.set(active);
-          this.hasNoBranches.set(active.length === 0);
-          if (active.length === 0) {
+          const branches = response.data ?? [];
+          this.branches.set(branches);
+          this.hasNoBranches.set(branches.length === 0);
+          if (branches.length === 0) {
             this.notifications.error(
               this.i18nService.translate(PRODUCT_TRANSFERS_CONSTANTS.MESSAGES.NO_BRANCHES)
             );

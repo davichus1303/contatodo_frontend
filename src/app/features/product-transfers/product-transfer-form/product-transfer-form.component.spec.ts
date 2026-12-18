@@ -47,7 +47,7 @@ interface SetupOptions {
 describe('ProductTransferFormComponent', () => {
   let component: ProductTransferFormComponent;
   let fixture: ComponentFixture<ProductTransferFormComponent>;
-  let getBranchesSpy: jasmine.Spy;
+  let getActiveBranchesSpy: jasmine.Spy;
   let getUnitsSpy: jasmine.Spy;
   let getActiveCompaniesSpy: jasmine.Spy;
   let getProductByBarcodeSpy: jasmine.Spy;
@@ -66,11 +66,10 @@ describe('ProductTransferFormComponent', () => {
     { id: 'company-2', name: 'Compañía Dos', isActive: true, isDeleted: false }
   ];
 
+  // The backend active-branches read already excludes inactive and deleted rows.
   const branches: Branch[] = [
     { id: 'b1', name: 'Norte', isActive: true, isDelete: false },
-    { id: 'b2', name: 'Centro', isActive: true, isDelete: false },
-    { id: 'b3', name: 'Inactiva', isActive: false, isDelete: false },
-    { id: 'b4', name: 'Eliminada', isActive: true, isDelete: true }
+    { id: 'b2', name: 'Centro', isActive: true, isDelete: false }
   ];
 
   const units: UnitOfMeasure[] = [
@@ -150,7 +149,7 @@ describe('ProductTransferFormComponent', () => {
    * @param options Branch catalog overrides.
    */
   function createCatalogSpies(options: SetupOptions): void {
-    getBranchesSpy = jasmine.createSpy('getBranches').and.returnValue(
+    getActiveBranchesSpy = jasmine.createSpy('getActiveBranches').and.returnValue(
       of({
         status: 200,
         message: 'OK',
@@ -249,7 +248,7 @@ describe('ProductTransferFormComponent', () => {
    */
   function catalogProviders(): TestBedProvider[] {
     return [
-      { provide: BranchesService, useValue: { getBranches: getBranchesSpy } },
+      { provide: BranchesService, useValue: { getActiveBranches: getActiveBranchesSpy } },
       { provide: CompaniesService, useValue: { getActiveCompanies: getActiveCompaniesSpy } },
       { provide: UnitOfMeasureCatalogService, useValue: { getActiveUnits: getUnitsSpy } }
     ];
@@ -344,12 +343,12 @@ describe('ProductTransferFormComponent', () => {
     TestBed.inject(CompanySelectionService).select(null);
   });
 
-  it('should inherit the selected company and load only active branches', () => {
+  it('should inherit the selected company and use the active branches from the backend', () => {
     setup({ selectedCompanyOid: 'company-1' });
 
     expect(component.companyOid()).toBe('company-1');
-    expect(getBranchesSpy).toHaveBeenCalledTimes(1);
-    expect(getBranchesSpy.calls.mostRecent().args[0]).toBe('company-1');
+    expect(getActiveBranchesSpy).toHaveBeenCalledTimes(1);
+    expect(getActiveBranchesSpy.calls.mostRecent().args[0]).toBe('company-1');
     expect(component.branches().map((branch) => branch.id)).toEqual(['b1', 'b2']);
     expect(component.destinationBranches().map((branch) => branch.id)).toEqual(['b1', 'b2']);
   });
@@ -359,7 +358,7 @@ describe('ProductTransferFormComponent', () => {
 
     expect(component.canSelectCompany).toBeTrue();
     expect(getActiveCompaniesSpy).toHaveBeenCalled();
-    expect(getBranchesSpy).not.toHaveBeenCalled();
+    expect(getActiveBranchesSpy).not.toHaveBeenCalled();
     expect(getUnitsSpy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('PRODUCT_TRANSFERS.SELECT_COMPANY_PROMPT');
   });
@@ -368,13 +367,13 @@ describe('ProductTransferFormComponent', () => {
     setup({ isRoot: true, selectedCompanyOid: 'company-1' });
 
     component.onCompanySelected('company-1');
-    expect(getBranchesSpy).toHaveBeenCalledTimes(1);
+    expect(getActiveBranchesSpy).toHaveBeenCalledTimes(1);
 
     component.onCompanySelected('company-2');
     tick(0);
 
-    expect(getBranchesSpy).toHaveBeenCalledTimes(2);
-    expect(getBranchesSpy.calls.mostRecent().args[0]).toBe('company-2');
+    expect(getActiveBranchesSpy).toHaveBeenCalledTimes(2);
+    expect(getActiveBranchesSpy.calls.mostRecent().args[0]).toBe('company-2');
     expect(TestBed.inject(CompanySelectionService).companyOid()).toBe('company-2');
   }));
 
