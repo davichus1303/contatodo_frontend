@@ -4,6 +4,7 @@ import { ProductTransfersService } from './product-transfers.service';
 import { HTTP_PORT } from '../ports/http.port';
 import { PRODUCT_TRANSFERS_URL } from '../../config/api-routes.constants';
 import { CreateProductTransferRequest } from '../dto/product-transfer-request.dto';
+import { formatDateISO } from '@shared/utils/format.utils';
 
 describe('ProductTransfersService', () => {
   let service: ProductTransfersService;
@@ -61,7 +62,8 @@ describe('ProductTransfersService', () => {
     );
 
     let page: { content: { id: string }[] } | undefined;
-    const selectedDate = new Date(2026, 11, 18);
+    const selectedDate = new Date();
+    selectedDate.setDate(selectedDate.getDate() - 1);
     service
       .getTransfersPage({
         startDate: selectedDate,
@@ -76,8 +78,8 @@ describe('ProductTransfersService', () => {
     expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCT_TRANSFERS_URL}/page`, {
       params: {
         companyOid: 'c1',
-        startDate: '2026-12-18',
-        endDate: '2026-12-18',
+        startDate: formatDateISO(selectedDate),
+        endDate: formatDateISO(selectedDate),
         sortBy: 'date',
         sortDirection: 'desc',
         cursor: 'cursor',

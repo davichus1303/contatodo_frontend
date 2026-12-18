@@ -140,10 +140,12 @@ describe('ProductTransfersComponent', () => {
   });
 
   it('should reload the first page with the selected date range', () => {
-    component.dateRangeForm.patchValue({
-      startDate: new Date(2026, 0, 1),
-      endDate: new Date(2026, 0, 31)
-    });
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 7);
+    const endDate = new Date();
+    endDate.setDate(endDate.getDate() - 1);
+
+    component.dateRangeForm.patchValue({ startDate, endDate });
     fixture.detectChanges();
 
     const searchButton: HTMLButtonElement | null = fixture.nativeElement.querySelector('.date-filters .search-btn');
@@ -151,8 +153,8 @@ describe('ProductTransfersComponent', () => {
 
     expect(getPageSpy).toHaveBeenCalledTimes(2);
     const query = getPageSpy.calls.mostRecent().args[0];
-    expect(formatDateISO(query.startDate as Date)).toBe('2026-01-01');
-    expect(formatDateISO(query.endDate as Date)).toBe('2026-01-31');
+    expect(formatDateISO(query.startDate as Date)).toBe(formatDateISO(startDate));
+    expect(formatDateISO(query.endDate as Date)).toBe(formatDateISO(endDate));
     expect(query.cursor).toBeUndefined();
   });
 
