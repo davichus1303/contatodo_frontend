@@ -10,7 +10,7 @@ import { BRANCHES_URL } from '../../config/api-routes.constants';
 import { CreateBranchRequest, UpdateBranchRequest } from '../dto/branch-request.dto';
 
 /**
- * Use cases for branches (list all non-deleted, create, update, soft delete).
+ * Use cases for branches (active and non-deleted reads, create, update, soft delete).
  *
  * <p>Every read and write is scoped to a company. A session already tied to a
  * company resolves it on the backend, so the query parameter is only sent when
@@ -32,6 +32,21 @@ export class BranchesService {
    */
   getBranches(companyOid?: string): Observable<ApiResponse<Branch[]>> {
     return this.http.get<ApiResponse<unknown>>(this.apiUrl, this.companyOptions(companyOid)).pipe(
+      map((response) => this.withMappedData(response, mapBranches(response.data)))
+    );
+  }
+
+  /**
+   * Retrieves the active, non-deleted branches of the resolved company.
+   *
+   * <p>The backend restricts the query, so callers can populate selection
+   * controls without applying any state filter of their own.</p>
+   *
+   * @param companyOid Company identifier, or undefined for a session-scoped read.
+   * @returns Observable with API response containing the selectable branches.
+   */
+  getActiveBranches(companyOid?: string): Observable<ApiResponse<Branch[]>> {
+    return this.http.get<ApiResponse<unknown>>(`${this.apiUrl}/active`, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, mapBranches(response.data)))
     );
   }

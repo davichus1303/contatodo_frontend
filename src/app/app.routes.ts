@@ -5,6 +5,8 @@ import { NewSaleComponent } from './features/sales/new-sale/new-sale.component';
 import { ProductsComponent } from './features/products/products.component';
 import { AcquisitionsComponent } from './features/acquisitions/acquisitions.component';
 import { NewAcquisitionComponent } from './features/acquisitions/new-acquisition/new-acquisition.component';
+import { ProductTransfersComponent } from './features/product-transfers/product-transfers.component';
+import { ProductTransferFormComponent } from './features/product-transfers/product-transfer-form/product-transfer-form.component';
 import { AcquisitionTypeCatalogComponent } from './features/acquisition-type-catalog/acquisition-type-catalog.component';
 import { UnitOfMeasureCatalogComponent } from './features/unit-of-measure-catalog/unit-of-measure-catalog.component';
 import { BranchCatalogComponent } from './features/branch-catalog/branch-catalog.component';
@@ -60,6 +62,24 @@ export const routes: Routes = [
     component: NewAcquisitionComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/acquisitions' } }
+  },
+  {
+    path: 'product-transfer/new',
+    component: ProductTransferFormComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
+  },
+  {
+    path: 'product-transfer/edit/:id',
+    component: ProductTransferFormComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
+  },
+  {
+    path: 'product-transfer',
+    component: ProductTransfersComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
   },
   {
     path: 'acquisition-type-catalog',

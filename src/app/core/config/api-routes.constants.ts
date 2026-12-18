@@ -32,6 +32,7 @@ export const COMPANIES = getEnvValue('COMPANIES', 'companies');
 export const UNIT_OF_MEASURES = getEnvValue('UNIT_OF_MEASURES', 'units-of-measure');
 export const DEALS = getEnvValue('DEALS', 'deals');
 export const BRANCH = getEnvValue('BRANCH', 'branch');
+export const PRODUCT_TRANSFER = getEnvValue('PRODUCT_TRANSFER', 'product-transfer');
 export const PAYMENT_METHOD = getEnvValue('PAYMENT_METHOD', 'payment-method');
 export const PAYMENT_METHODS = getEnvValue('PAYMENT_METHODS', 'payment-methods');
 
@@ -49,3 +50,4 @@ export const DEALS_URL = `${BASE_URL}${SLASH}${DEALS}`;
 export const BRANCHES_URL = `${BASE_URL}${SLASH}${BRANCH}`;
 export const PAYMENT_METHOD_URL = `${BASE_URL}${SLASH}${PAYMENT_METHOD}`;
 export const PAYMENT_METHODS_URL = `${BASE_URL}${SLASH}${PAYMENT_METHODS}`;
+export const PRODUCT_TRANSFERS_URL = `${BASE_URL}${SLASH}${PRODUCT_TRANSFER}`;

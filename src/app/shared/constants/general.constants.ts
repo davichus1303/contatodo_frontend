@@ -14,7 +14,8 @@ export const GENERAL_CONSTANTS = {
   },
   // Table column definitions shared by sales views
   TABLE_COLUMNS: {
-    SALE: ['quantity', 'product', 'promotion', 'price']
+    SALE: ['quantity', 'product', 'promotion', 'price'],
+    PRODUCT_TRANSFER: ['quantity', 'product', 'unit', 'origin', 'destination']
   },
   // HTTP path segments, query parameters and headers shared across application services
   HTTP: {
@@ -29,7 +30,12 @@ export const GENERAL_CONSTANTS = {
     PARAMS: {
       COMPANY_OID: 'companyOid',
       START_DATE: 'startDate',
-      END_DATE: 'endDate'
+      END_DATE: 'endDate',
+      CURSOR: 'cursor',
+      DIRECTION: 'direction',
+      SIZE: 'size',
+      SORT_BY: 'sortBy',
+      SORT_DIRECTION: 'sortDirection'
     }
   },
   // Pagination defaults shared by list views
