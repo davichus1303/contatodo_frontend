@@ -1,0 +1,108 @@
+import { DomainError, domainError } from '../../domain/errors/domain-error';
+import { ProductTransfer, createProductTransfer } from '../../domain/models/product-transfer.model';
+import { err, ok, Result } from '../../domain/result';
+import { isBoolean, isFiniteNumber, isRecord } from '../../domain/validation/primitive.rules';
+import { ProductTransferPage } from '../dto/product-transfer-page.dto';
+
+/**
+ * Maps a raw product transfer collection payload to validated domain transfers.
+ *
+ * The payload must be an array and every element goes through
+ * {@link createProductTransfer}. All violations are accumulated with their
+ * collection index before failing.
+ *
+ * @param raw Raw `data` payload, typically the API response body.
+ * @param field Field name used to prefix violations, so a page can report `content` errors.
+ * @returns Successful result with the transfers, or every violation found.
+ */
+export function mapProductTransfers(
+  raw: unknown,
+  field = 'productTransfers'
+): Result<ProductTransfer[], readonly DomainError[]> {
+  if (!Array.isArray(raw)) {
+    return err([domainError(field, 'Product transfers payload must be an array.')]);
+  }
+
+  const transfers: ProductTransfer[] = [];
+  const errors: DomainError[] = [];
+
+  raw.forEach((item, index) => {
+    const mapped = createProductTransfer(item);
+    if (mapped.ok) {
+      transfers.push(mapped.value);
+      return;
+    }
+    errors.push(
+      ...mapped.error.map((error) => domainError(`${field}[${index}].${error.field}`, error.message))
+    );
+  });
+
+  if (errors.length > 0) {
+    return err(errors);
+  }
+
+  return ok(transfers);
+}
+
+/**
+ * Maps a raw cursor-paginated product transfer payload to a validated page.
+ *
+ * The payload must be an object with a valid `content` array, a finite `size`,
+ * boolean navigation flags and string-or-null cursors. Every violation is
+ * accumulated before failing.
+ *
+ * @param raw Raw `data` payload of the paged endpoint.
+ * @returns Successful result with the page, or every violation found.
+ */
+export function mapProductTransferPage(raw: unknown): Result<ProductTransferPage, readonly DomainError[]> {
+  if (!isRecord(raw)) {
+    return err([domainError('page', 'Product transfer page payload must be an object.')]);
+  }
+
+  const errors: DomainError[] = [];
+  const content = mapProductTransfers(raw['content'], 'content');
+  if (!content.ok) {
+    errors.push(...content.error);
+  }
+
+  const size = raw['size'];
+  if (!isFiniteNumber(size)) {
+    errors.push(domainError('size', 'Product transfer page size must be a finite number.'));
+  }
+
+  const flags: Record<'hasNext' | 'hasPrevious', boolean> = { hasNext: false, hasPrevious: false };
+  for (const field of ['hasNext', 'hasPrevious'] as const) {
+    const value = raw[field];
+    if (!isBoolean(value)) {
+      errors.push(domainError(field, `Product transfer page ${field} must be a boolean.`));
+    } else {
+      flags[field] = value;
+    }
+  }
+
+  const cursors: Record<'nextCursor' | 'previousCursor', string | null> = {
+    nextCursor: null,
+    previousCursor: null
+  };
+  for (const field of ['nextCursor', 'previousCursor'] as const) {
+    const value = raw[field];
+    if (value !== null && value !== undefined && typeof value !== 'string') {
+      errors.push(domainError(field, `Product transfer page ${field} must be a string or null.`));
+    } else {
+      cursors[field] = value ?? null;
+    }
+  }
+
+  if (errors.length > 0 || !content.ok || !isFiniteNumber(size)) {
+    return err(errors);
+  }
+
+  return ok({
+    content: content.value,
+    size,
+    hasNext: flags['hasNext'],
+    hasPrevious: flags['hasPrevious'],
+    nextCursor: cursors['nextCursor'],
+    previousCursor: cursors['previousCursor']
+  });
+}

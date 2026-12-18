@@ -915,5 +915,75 @@
     "CONFIRM_DEACTIVATE_TITLE": "Desactivar oferta",
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la oferta seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la oferta seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
+  "PRODUCT_TRANSFERS": {
+    "TITLE": "Transferencias de productos",
+    "SUBTITLE": "Transfiere productos entre sucursales de la compañía",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "SELECT_COMPANY_PROMPT": "Selecciona una compañía para ver sus transferencias",
+    "START_DATE": "Fecha de inicio",
+    "END_DATE": "Fecha de fin",
+    "SEARCH": "Buscar",
+    "NEW_TRANSFER": "Nueva transferencia",
+    "NO_TRANSFERS_FOUND": "No se encontraron transferencias",
+    "MORE_PRODUCTS": "productos más",
+    "CREATED": "Transferencia creada correctamente",
+    "UPDATED": "Transferencia actualizada correctamente",
+    "DELETED": "Transferencia eliminada correctamente",
+    "QUANTITY_MIN": "La cantidad debe ser al menos 1",
+    "NO_SEARCH_RESULTS": "No se encontraron productos con ese criterio",
+    "EMPTY_TRANSFER": "Aún no has agregado productos a la transferencia",
+    "NO_BRANCHES": "La compañia no tiene sucursales",
+    "FIELDS": {
+      "ORIGIN": "Origen",
+      "DESTINATION": "Destino",
+      "PRODUCTS": "Productos",
+      "PRODUCT": "Producto",
+      "QUANTITY": "Cantidad",
+      "UNIT": "Unidad de medida",
+      "DATE": "Fecha",
+      "SEARCH_PLACEHOLDER": "Buscar por código de barras o nombre"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "DETAILS": "Detalles",
+      "CLOSE": "Cerrar",
+      "CANCEL": "Cancelar",
+      "TRANSFER": "Transferir",
+      "REMOVE": "Quitar producto"
+    },
+    "CREATE": {
+      "TITLE": "Nueva transferencia"
+    },
+    "EDIT": {
+      "TITLE": "Editar transferencia"
+    },
+    "DETAILS": {
+      "TITLE": "Detalle de transferencia"
+    },
+    "CONFIRM": {
+      "TITLE": "Confirmar transferencia",
+      "MESSAGE": "Se va a transferir los productos agregados a la sucursal: {{branch}}. ¿Desea continuar?"
+    },
+    "CANCEL": {
+      "TITLE": "Cancelar transferencia",
+      "MESSAGE": "¿Seguro que deseas cancelar? Se perderán los productos agregados.",
+      "KEEP": "Continuar",
+      "DISCARD": "Sí, cancelar"
+    },
+    "DELETE": {
+      "TITLE": "Eliminar transferencia",
+      "MESSAGE": "¿Está seguro que desea eliminar la transferencia {{id}}? Se revertirá el stock transferido."
+    },
+    "ERROR_LOADING_COMPANIES": "Error al cargar las compañías",
+    "ERROR_LOADING_BRANCHES": "Error al cargar las sucursales",
+    "ERROR_LOADING_TRANSFERS": "Error al cargar las transferencias",
+    "ERROR_LOADING_PRODUCTS": "Error al cargar los productos",
+    "ERROR_LOADING_UNITS": "Error al cargar las unidades de medida",
+    "ERROR_LOADING_TRANSFER": "Error al cargar la transferencia",
+    "ERROR_CREATING": "Error al crear la transferencia",
+    "ERROR_UPDATING": "Error al actualizar la transferencia",
+    "ERROR_DELETING": "Error al eliminar la transferencia"
   }
 }
