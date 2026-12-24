@@ -94,6 +94,25 @@ describe('DealDialogComponent', () => {
     });
   });
 
+  it('should create a deal for a non-root session without a company identifier', () => {
+    configure({ mode: 'create', products, units }, false, null);
+
+    component.form.controls.productOid.setValue('product-1');
+    component.form.controls.unitOfMeasureOid.setValue('uom-1');
+    component.form.controls.quantity.setValue(3);
+    component.form.controls.price.setValue(30);
+
+    component.submit();
+
+    expect(dealsServiceSpy.createDeal).toHaveBeenCalledWith({
+      companyOid: undefined,
+      productOid: 'product-1',
+      unitOfMeasureOid: 'uom-1',
+      quantity: 3,
+      price: 30
+    });
+  });
+
   it('should update only quantity and price in edit mode', () => {
     configure({ mode: 'edit', deal, products, units, companyOid: 'company-1' }, true, 'company-1');
 

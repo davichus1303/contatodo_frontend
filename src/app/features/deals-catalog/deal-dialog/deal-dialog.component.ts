@@ -224,16 +224,15 @@ export class DealDialogComponent {
    * @returns Create request payload, or null when required fields are missing.
    */
   private buildCreatePayload(quantity: number, price: number): CreateDealRequest | null {
-    const companyOid = this.getCompanyOid();
     const productOid = this.form.controls.productOid.value;
     const unitOfMeasureOid = this.form.controls.unitOfMeasureOid.value;
 
-    if (!companyOid || !productOid || !unitOfMeasureOid) {
+    if (!productOid || !unitOfMeasureOid) {
       return null;
     }
 
     return {
-      companyOid,
+      companyOid: this.getCompanyOid(),
       productOid,
       unitOfMeasureOid,
       quantity,
