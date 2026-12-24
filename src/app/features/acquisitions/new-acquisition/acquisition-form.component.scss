@@ -3,16 +3,24 @@
 }
 
 form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 
   .full-width {
+    grid-column: 1 / -1;
     width: 100%;
   }
 
   .half-width {
-    width: calc(50% - 10px);
+    width: 100%;
+  }
+
+  .new-product-fields,
+  .product-info,
+  .form-actions,
+  .unit-of-measure-hint {
+    grid-column: 1 / -1;
   }
 
   .new-product-fields {
@@ -86,9 +94,7 @@ form {
 
 @media (max-width: 768px) {
   form {
-    .half-width {
-      width: 100%;
-    }
+    grid-template-columns: 1fr;
 
     .form-actions {
       flex-direction: column;

@@ -139,6 +139,11 @@ describe('AcquisitionFormComponent', () => {
     fixture.detectChanges();
   }
 
+  it('should default the quantity to zero', () => {
+    expect(component.acquisitionForm.get('quantity')?.value).toBe(0);
+    expect(component.canSaveAcquisition()).toBeFalse();
+  });
+
   it('should expose the existing products to the autocomplete', () => {
     expect(component.filteredProducts().map((p: Product) => p.name)).toEqual([
       'Ceviche',
@@ -230,7 +235,7 @@ describe('AcquisitionFormComponent', () => {
     expect(component.selectedProduct()).toBeNull();
     expect(component.acquisitionForm.get('realCost')?.value).toBe(0);
     expect(component.acquisitionForm.get('unitPublicCost')?.value).toBe(0);
-    expect(component.acquisitionForm.get('quantity')?.value).toBe(1);
+    expect(component.acquisitionForm.get('quantity')?.value).toBe(0);
   });
 
   it('should offer only the units declared by the selected existing product', () => {
@@ -271,6 +276,7 @@ describe('AcquisitionFormComponent', () => {
   it('should emit only the acquisition unit for an existing product', () => {
     selectInventoryType();
     component.selectProduct(sampleProducts[0]);
+    component.acquisitionForm.get('quantity')?.setValue(5);
     fixture.detectChanges();
 
     let emitted: AcquisitionFormModel | undefined;
@@ -294,6 +300,7 @@ describe('AcquisitionFormComponent', () => {
     ]);
 
     component.acquisitionForm.get('unitOfMeasure')?.setValue('uom-kg');
+    component.acquisitionForm.get('quantity')?.setValue(5);
     fixture.detectChanges();
 
     let emitted: AcquisitionFormModel | undefined;
@@ -305,18 +312,21 @@ describe('AcquisitionFormComponent', () => {
     expect(emitted?.packSize).toBeNull();
   });
 
-  it('should offer the selected new-product units as acquisition units', () => {
+  it('should offer the full active catalog as acquisition units for a new product', () => {
     selectInventoryType();
     component.acquisitionForm.get('productSearch')?.setValue('Empanada nueva');
     fixture.detectChanges();
 
     expect(component.isNewProduct()).toBeTrue();
-    expect(component.availableAcquisitionUnits()).toEqual([]);
+    expect(component.availableAcquisitionUnits().map(unit => unit.id)).toEqual([
+      'uom-doc',
+      'uom-kg',
+      'uom-lt'
+    ]);
 
-    component.acquisitionForm.get('unitOfMeasures')?.setValue(['uom-kg', 'uom-doc']);
+    component.acquisitionForm.get('unitOfMeasure')?.setValue('uom-doc');
     fixture.detectChanges();
 
-    expect(component.availableAcquisitionUnits().map(unit => unit.id)).toEqual(['uom-kg', 'uom-doc']);
     expect(component.hasPackUnitSelected()).toBeTrue();
     expect(component.acquisitionForm.get('packSize')?.invalid).toBeTrue();
 
@@ -324,14 +334,13 @@ describe('AcquisitionFormComponent', () => {
     expect(component.acquisitionForm.get('packSize')?.valid).toBeTrue();
   });
 
-  it('should emit the new-product units and pack size', () => {
+  it('should emit the acquisition unit as the new-product unit and pack size', () => {
     selectInventoryType();
     component.acquisitionForm.patchValue({
       productSearch: 'Empanada nueva',
       newProductStock: 10,
       realCost: 120,
       unitPublicCost: 5,
-      unitOfMeasures: ['uom-doc'],
       unitOfMeasure: 'uom-doc',
       packSize: 12
     });
@@ -347,15 +356,19 @@ describe('AcquisitionFormComponent', () => {
     expect(emitted?.packSize).toBe(12);
   });
 
-  it('should clear the pack size when no selected unit is a pack', () => {
+  it('should clear the pack size when the acquisition unit is not a pack', () => {
     selectInventoryType();
     component.acquisitionForm.patchValue({
       productSearch: 'Empanada nueva',
-      unitOfMeasures: ['uom-doc'],
+      unitOfMeasure: 'uom-doc',
       packSize: 12
     });
+    fixture.detectChanges();
 
-    component.acquisitionForm.get('unitOfMeasures')?.setValue(['uom-kg']);
+    expect(component.hasPackUnitSelected()).toBeTrue();
+
+    component.acquisitionForm.get('unitOfMeasure')?.setValue('uom-kg');
+    fixture.detectChanges();
 
     expect(component.hasPackUnitSelected()).toBeFalse();
     expect(component.acquisitionForm.get('packSize')?.value).toBeNull();
@@ -486,7 +499,7 @@ describe('AcquisitionFormComponent', () => {
       assignBranch('branch-2', 3);
 
       expect(component.acquisitionForm.get('newProductStock')?.value).toBe(7);
-      expect(component.acquisitionForm.get('quantity')?.value).toBe(1);
+      expect(component.acquisitionForm.get('quantity')?.value).toBe(0);
     });
 
     it('should default the real cost from the unit real cost and branch total', () => {
