@@ -79,11 +79,14 @@ export class DealDialogComponent {
   readonly isSaving = signal<boolean>(false);
 
   constructor() {
+    const defaultUnit = this.selectableUnits.find((unit) => unit.isDefault === true);
+    const initialUnitOfMeasureOid = this.data.deal?.unitOfMeasureOid ?? (this.mode === 'create' ? (defaultUnit?.id ?? null) : null);
+
     this.form = this.formBuilder.group({
       productOid: this.formBuilder.control(this.data.deal?.productOid ?? '', {
         validators: [Validators.required]
       }),
-      unitOfMeasureOid: this.formBuilder.control<string | null>(this.data.deal?.unitOfMeasureOid ?? null, {
+      unitOfMeasureOid: this.formBuilder.control<string | null>(initialUnitOfMeasureOid, {
         validators: [Validators.required]
       }),
       quantity: this.formBuilder.control<number | null>(this.data.deal?.quantity ?? null, {
