@@ -65,7 +65,11 @@ export class DeleteDialogComponent {
       error: (error) => {
         this.isDeleting.set(false);
         this.notifications.error(
-          extractApiErrorMessage(error, this.i18nService.translate(this.data.errorMessageKey))
+          extractApiErrorMessage(
+            error,
+            this.i18nService.translate(this.data.errorMessageKey),
+            (key) => this.i18nService.translate(key)
+          )
         );
       }
     });
