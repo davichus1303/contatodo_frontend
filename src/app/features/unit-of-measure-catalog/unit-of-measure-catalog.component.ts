@@ -121,9 +121,6 @@ export class UnitOfMeasureCatalogComponent implements OnDestroy {
   }
 
   private loadUnits(): void {
-    if (this.isLoading()) {
-      return;
-    }
     if (this.canSelectCompany && !this.companyOid()) {
       return;
     }
@@ -230,15 +227,13 @@ export class UnitOfMeasureCatalogComponent implements OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe({
         next: () => {
-          this.units.update((units) => units.map((current) =>
-            current.id === unit.id ? { ...current, isActive: newValue } : current
-          ));
           this.updatingIds.update((set) => {
             const nextSet = new Set(set);
             nextSet.delete(unit.id);
             return nextSet;
           });
           this.notifications.success(this.i18nService.translate('UNIT_OF_MEASURE_CATALOG.MESSAGES.STATUS_UPDATED'));
+          this.loadUnits();
         },
         error: (error) => {
           event.source.checked = previousValue;
