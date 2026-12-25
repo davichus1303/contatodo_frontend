@@ -4,7 +4,7 @@ import { PaymentMethodsService } from './payment-methods.service';
 import { HTTP_PORT } from '../ports/http.port';
 import { PaymentMethod } from '../../domain/models/payment-method.model';
 import { CreatePaymentMethodRequest, UpdatePaymentMethodRequest } from '../dto/payment-method-request.dto';
-import { PAYMENT_METHOD_URL, PAYMENT_METHODS_URL } from '../../config/api-routes.constants';
+import { ACTIVE_PAYMENT_METHODS_URL, PAYMENT_METHOD_URL, PAYMENT_METHODS_URL } from '../../config/api-routes.constants';
 
 describe('PaymentMethodsService', () => {
   let service: PaymentMethodsService;
@@ -57,6 +57,26 @@ describe('PaymentMethodsService', () => {
     service.getPaymentMethods().subscribe();
 
     expect(httpMock.get).toHaveBeenCalledWith(PAYMENT_METHODS_URL, {});
+  });
+
+  it('should fetch active payment methods from the sales endpoint', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawPaymentMethod] }));
+
+    let paymentMethods: PaymentMethod[] = [];
+    service.getActivePaymentMethods('company-1').subscribe((response) => (paymentMethods = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(ACTIVE_PAYMENT_METHODS_URL, {
+      params: { companyOid: 'company-1' }
+    });
+    expect(paymentMethods[0].id).toBe('pm1');
+  });
+
+  it('should omit the company parameter for a session-scoped active read', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawPaymentMethod] }));
+
+    service.getActivePaymentMethods().subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(ACTIVE_PAYMENT_METHODS_URL, {});
   });
 
   it('should emit through the error channel when a payment method violates the contract', () => {

@@ -294,18 +294,18 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   /**
    * Loads the active, non-deleted payment methods available for the sale.
    *
-   * <p>The catalog endpoint returns non-deleted methods regardless of their
-   * active flag, so inactive ones are discarded on the client side. When the
-   * catalog contains a default active method, it is preselected and receives
-   * the full current total so the operator can save without extra clicks.</p>
+   * <p>The backend restricts the query to active, non-deleted methods, so the
+   * selector does not filter by state itself. When a default method is present,
+   * it is preselected and receives the full current total so the operator can
+   * save without extra clicks.</p>
    */
   private loadPaymentMethods(): void {
     this.paymentMethodsService
-      .getPaymentMethods(this.companyOid() ?? undefined)
+      .getActivePaymentMethods(this.companyOid() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          const methods = (response.data ?? []).filter((pm) => !pm.isDelete && pm.isActive);
+          const methods = response.data ?? [];
           this.paymentMethods.set(methods);
 
           const defaultMethod = methods.find((pm) => pm.isDefault === true);

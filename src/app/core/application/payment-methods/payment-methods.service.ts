@@ -6,11 +6,11 @@ import { PaymentMethod, createPaymentMethod } from '../../domain/models/payment-
 import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
 import { mapPaymentMethods } from './payment-method.mapper';
-import { PAYMENT_METHOD_URL, PAYMENT_METHODS_URL } from '../../config/api-routes.constants';
+import { ACTIVE_PAYMENT_METHODS_URL, PAYMENT_METHOD_URL, PAYMENT_METHODS_URL } from '../../config/api-routes.constants';
 import { CreatePaymentMethodRequest, UpdatePaymentMethodRequest } from '../dto/payment-method-request.dto';
 
 /**
- * Use cases for payment methods (list all non-deleted, create, update, soft delete).
+ * Use cases for payment methods (list all non-deleted, list active for sales, create, update, soft delete).
  *
  * <p>Every read and write is scoped to a company. A session already tied to a
  * company resolves it on the backend, so the query parameter is only sent when
@@ -33,6 +33,18 @@ export class PaymentMethodsService {
    */
   getPaymentMethods(companyOid?: string): Observable<ApiResponse<PaymentMethod[]>> {
     return this.http.get<ApiResponse<unknown>>(this.listApiUrl, this.companyOptions(companyOid)).pipe(
+      map((response) => this.withMappedData(response, mapPaymentMethods(response.data)))
+    );
+  }
+
+  /**
+   * Retrieves the active, non-deleted payment methods of the resolved company for sales.
+   *
+   * @param companyOid Company identifier, or undefined for a session-scoped read.
+   * @returns Observable with API response containing the selectable payment methods.
+   */
+  getActivePaymentMethods(companyOid?: string): Observable<ApiResponse<PaymentMethod[]>> {
+    return this.http.get<ApiResponse<unknown>>(ACTIVE_PAYMENT_METHODS_URL, this.companyOptions(companyOid)).pipe(
       map((response) => this.withMappedData(response, mapPaymentMethods(response.data)))
     );
   }

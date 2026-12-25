@@ -343,7 +343,7 @@ describe('NewSaleComponent payment methods', () => {
       .flush({ status: 200, message: 'OK', data: [] });
     httpTesting.expectOne((req) => req.url.includes('/branch'))
       .flush({ status: 200, message: 'OK', data: [] });
-    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+    httpTesting.expectOne((req) => req.url.includes('/payment-methods/active'))
       .flush({ status: 200, message: 'OK', data: catalog.map((pm) => ({ ...pm })) });
   });
 
@@ -523,7 +523,7 @@ describe('NewSaleComponent default payment method preselection', () => {
     // Set the total before the catalog arrives so the preselection can assign it.
     component.lines.set([line(150)]);
 
-    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+    httpTesting.expectOne((req) => req.url.includes('/payment-methods/active'))
       .flush({
         status: 200,
         message: 'OK',
@@ -543,7 +543,7 @@ describe('NewSaleComponent default payment method preselection', () => {
   it('should preselect only the first default method when legacy data has several defaults', () => {
     component.lines.set([line(80)]);
 
-    httpTesting.expectOne((req) => req.url.includes('payment-methods'))
+    httpTesting.expectOne((req) => req.url.includes('/payment-methods/active'))
       .flush({
         status: 200,
         message: 'OK',
