@@ -762,6 +762,7 @@
       "ERROR_CREATING": "Error al crear la sucursal",
       "ERROR_UPDATING": "Error al actualizar la sucursal",
       "ERROR_DELETING": "Error al eliminar la sucursal",
+      "ERROR_DELETING_WITH_STOCK": "No se puede eliminar la sucursal porque existen productos asociados",
       "ERROR_UPDATING_STATUS": "Error al actualizar el estado"
     },
     "CONFIRM_ACTIVATE_TITLE": "Activar sucursal",
@@ -834,6 +835,7 @@
       "ERROR_CREATING": "Error al crear el método de pago",
       "ERROR_UPDATING": "Error al actualizar el método de pago",
       "ERROR_DELETING": "Error al eliminar el método de pago",
+      "ERROR_DELETING_DEFAULT": "No se puede eliminar el metodo porque es el metodo por defecto.",
       "ERROR_UPDATING_STATUS": "Error al actualizar el estado",
       "ERROR_UPDATING_DEFAULT": "Error al actualizar el método predeterminado"
     },
