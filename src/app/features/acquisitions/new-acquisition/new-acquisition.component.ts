@@ -8,6 +8,7 @@ import { NotificationService } from '@core/application/notifications/notificatio
 import { extractApiErrorMessage } from '@core/application/ports/api-error';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { AcquisitionsService } from '@core/application/acquisitions/acquisitions.service';
 import { ProductsService } from '@core/application/products/products.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
@@ -64,11 +65,16 @@ export class NewAcquisitionComponent {
 
   /** Reference data for the form. */
   readonly acquisitionTypes = signal<AcquisitionType[]>([]);
-  readonly products = signal<Product[]>([]);
+  /** Name matches returned by the product search for the current term. */
+  readonly productOptions = signal<Product[]>([]);
+  /** True while a product search request is in flight. */
+  readonly isSearchingProducts = signal<boolean>(false);
   readonly units = signal<UnitOfMeasure[]>([]);
   readonly branches = signal<Branch[]>([]);
   /** True while an acquisition is being submitted. */
   readonly isSaving = signal<boolean>(false);
+
+  private readonly productSearchTerms = new Subject<string>();
 
   /**
    * Company chosen in the acquisitions list, inherited by this form.
@@ -80,9 +86,9 @@ export class NewAcquisitionComponent {
 
   constructor() {
     this.loadAcquisitionTypes();
-    this.loadProducts();
     this.loadUnits();
     this.loadBranches();
+    this.subscribeToProductSearch();
   }
 
   /**
@@ -102,19 +108,109 @@ export class NewAcquisitionComponent {
   }
 
   /**
-   * Loads all products used to detect brand-new products in the form.
+   * Subscribes to the form search box so every term resolves a product.
+   *
+   * <p>The term is debounced and only the latest request is kept: an exact
+   * barcode or code match selects the product directly, otherwise the
+   * closest name matches are offered as options, mirroring the sale form.</p>
    */
-  private loadProducts(): void {
-    this.productsService.getAllProducts(this.companyOid)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response: ApiResponse<Product[]>) => {
-          this.products.set((response.data ?? []).filter(p => p.stock >= 0));
-        },
-        error: () => {
+  private subscribeToProductSearch(): void {
+    this.productSearchTerms
+      .pipe(
+        debounceTime(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS),
+        switchMap((term) => this.resolveProductSearch(term)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe();
+  }
+
+  /**
+   * Receives the raw search term emitted by the acquisition form.
+   *
+   * @param term Current product search text.
+   */
+  onProductSearch(term: string): void {
+    this.productSearchTerms.next(term.trim());
+  }
+
+  /**
+   * Resolves a term into an exact product selection or a list of name matches.
+   *
+   * @param term Search term.
+   * @returns Observable that completes once the UI state is updated.
+   */
+  private resolveProductSearch(term: string): Observable<void> {
+    if (!term) {
+      this.productOptions.set([]);
+      this.isSearchingProducts.set(false);
+      return of(void 0);
+    }
+
+    this.productOptions.set([]);
+    this.isSearchingProducts.set(true);
+
+    return this.findExactProduct(term).pipe(
+      switchMap((product) => product
+        ? this.selectExactProduct(product)
+        : this.loadProductOptions(term))
+    );
+  }
+
+  /**
+   * Looks up an exact barcode match, falling back to the product code.
+   *
+   * @param term Search term.
+   * @returns Observable with the matching product, or null when none exists.
+   */
+  private findExactProduct(term: string): Observable<Product | null> {
+    return this.productsService
+      .getProductByBarcode(term, this.companyOid)
+      .pipe(
+        map((response) => response.data ?? null),
+        catchError(() =>
+          this.productsService.getProductByCode(term, this.companyOid).pipe(
+            map((response) => response.data ?? null),
+            catchError(() => of(null))
+          )
+        )
+      );
+  }
+
+  /**
+   * Selects an exact barcode or code match in the form.
+   *
+   * @param product Matching product.
+   * @returns Observable that completes once the selection is applied.
+   */
+  private selectExactProduct(product: Product): Observable<void> {
+    this.form().selectProduct(product);
+    this.productOptions.set([]);
+    this.isSearchingProducts.set(false);
+    return of(void 0);
+  }
+
+  /**
+   * Loads the closest name matches for a search term.
+   *
+   * @param term Search term.
+   * @returns Observable that completes once the options are rendered.
+   */
+  private loadProductOptions(term: string): Observable<void> {
+    return this.productsService
+      .getProductsByName(term, this.companyOid, ACQUISITIONS_CONSTANTS.SEARCH.MAX_NAME_RESULTS)
+      .pipe(
+        map((response) => {
+          this.productOptions.set(response.data ?? []);
+          this.isSearchingProducts.set(false);
+          return void 0;
+        }),
+        catchError(() => {
+          this.productOptions.set([]);
+          this.isSearchingProducts.set(false);
           this.notifications.error(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_PRODUCTS);
-        }
-      });
+          return of(void 0);
+        })
+      );
   }
 
   /**
@@ -205,7 +301,6 @@ export class NewAcquisitionComponent {
           this.dialog.closeAll();
           this.notifications.success(ACQUISITIONS_CONSTANTS.MESSAGES.ACQUISITION_REGISTERED_SUCCESSFULLY);
           this.form().resetForm();
-          this.loadProducts();
         },
         error: (error: { error?: { message?: string } }) => {
           this.isSaving.set(false);

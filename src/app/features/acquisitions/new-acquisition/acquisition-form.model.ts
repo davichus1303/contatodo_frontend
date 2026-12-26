@@ -29,6 +29,8 @@ export interface AcquisitionFormModel {
   readonly observations: string | null;
   readonly newProductDescription: string | null;
   readonly newProductStock: number | null;
+  /** Manufacturer barcode of the product; editable for new and existing products. */
+  readonly barcode: string | null;
   /** Branch distribution of the acquired quantity, empty when the section does not apply. */
   readonly branches: readonly ProductBranch[];
 }

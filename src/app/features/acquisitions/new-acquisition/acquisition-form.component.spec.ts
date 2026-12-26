@@ -29,6 +29,7 @@ describe('AcquisitionFormComponent', () => {
       id: '1',
       name: 'Ceviche',
       description: 'Fish dish',
+      barcode: '7501234567890',
       unitOfMeasures: ['uom-lt'],
       stock: 10,
       code: 'P001',
@@ -120,7 +121,7 @@ describe('AcquisitionFormComponent', () => {
     fixture = TestBed.createComponent(AcquisitionFormComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('acquisitionTypes', sampleAcquisitionTypes);
-    fixture.componentRef.setInput('products', sampleProducts);
+    fixture.componentRef.setInput('productOptions', sampleProducts);
     fixture.componentRef.setInput('units', sampleUnits);
     fixture.detectChanges();
   });
@@ -144,14 +145,8 @@ describe('AcquisitionFormComponent', () => {
     expect(component.canSaveAcquisition()).toBeFalse();
   });
 
-  it('should expose the existing products to the autocomplete', () => {
-    expect(component.filteredProducts().map((p: Product) => p.name)).toEqual([
-      'Ceviche',
-      'Arroz con pollo',
-      'Docena de empanadas',
-      'Agua'
-    ]);
-    expect(component.filteredOptions().map((p: Product) => p.name)).toEqual([
+  it('should expose the product options provided by the container', () => {
+    expect(component.productOptions().map((p: Product) => p.name)).toEqual([
       'Ceviche',
       'Arroz con pollo',
       'Docena de empanadas',
@@ -159,25 +154,42 @@ describe('AcquisitionFormComponent', () => {
     ]);
   });
 
-  it('should filter the autocomplete options while typing', () => {
+  it('should emit the typed term so the container can search products', () => {
+    selectInventoryType();
+
+    const terms: string[] = [];
+    component.productSearch.subscribe(term => terms.push(term));
+
     component.acquisitionForm.get('productSearch')?.setValue('cevi');
     fixture.detectChanges();
 
-    expect(component.filteredOptions().map((p: Product) => p.name)).toEqual(['Ceviche']);
+    expect(terms).toEqual(['cevi']);
   });
 
-  it('should keep showing the full list once the search is cleared', () => {
-    component.acquisitionForm.get('productSearch')?.setValue('cevi');
-    fixture.detectChanges();
-    component.acquisitionForm.get('productSearch')?.setValue('');
+  it('should emit an empty term for non-inventory acquisitions', () => {
+    component.acquisitionForm.get('acquisitionTypeOid')?.setValue('gasto');
+    component.onAcquisitionTypeChange();
+
+    const terms: string[] = [];
+    component.productSearch.subscribe(term => terms.push(term));
+
+    component.acquisitionForm.get('productSearch')?.setValue('Renta');
     fixture.detectChanges();
 
-    expect(component.filteredOptions().map((p: Product) => p.name)).toEqual([
-      'Ceviche',
-      'Arroz con pollo',
-      'Docena de empanadas',
-      'Agua'
-    ]);
+    expect(terms.every(term => term === '')).toBeTrue();
+  });
+
+  it('should emit an empty term once a product option is selected', () => {
+    selectInventoryType();
+
+    const terms: string[] = [];
+    component.productSearch.subscribe(term => terms.push(term));
+
+    component.selectProduct(sampleProducts[0]);
+    fixture.detectChanges();
+
+    expect(terms).toEqual(['']);
+    expect(component.canCreateNewProduct()).toBeFalse();
   });
 
   it('should not flag an existing product as brand-new', () => {
@@ -194,13 +206,75 @@ describe('AcquisitionFormComponent', () => {
     expect(component.isNewProduct()).toBeTrue();
   });
 
+  it('should not flag a product as brand-new while the search is in flight', () => {
+    fixture.componentRef.setInput('isSearchingProducts', true);
+    fixture.detectChanges();
+
+    component.acquisitionForm.get('productSearch')?.setValue('producto inexistente');
+    fixture.detectChanges();
+
+    expect(component.isNewProduct()).toBeFalse();
+  });
+
+  it('should prefill the barcode with a scanned code that matches no product', () => {
+    component.acquisitionForm.get('productSearch')?.setValue('7501234567890');
+    fixture.detectChanges();
+
+    expect(component.isNewProduct()).toBeTrue();
+    expect(component.acquisitionForm.get('barcode')?.value).toBe('7501234567890');
+  });
+
+  it('should not prefill the barcode with a non-numeric term', () => {
+    component.acquisitionForm.get('productSearch')?.setValue('producto inexistente');
+    fixture.detectChanges();
+
+    expect(component.isNewProduct()).toBeTrue();
+    expect(component.acquisitionForm.get('barcode')?.value).toBe('');
+  });
+
+  it('should not overwrite a barcode already captured for the new product', () => {
+    component.acquisitionForm.get('productSearch')?.setValue('7501234567890');
+    fixture.detectChanges();
+    component.acquisitionForm.get('barcode')?.setValue('999000111222');
+    fixture.detectChanges();
+
+    expect(component.acquisitionForm.get('barcode')?.value).toBe('999000111222');
+  });
+
+  it('should show the barcode of the selected existing product', () => {
+    component.selectProduct(sampleProducts[0]);
+    fixture.detectChanges();
+
+    expect(component.acquisitionForm.get('barcode')?.value).toBe('7501234567890');
+  });
+
+  it('should emit the barcode captured for a new product', () => {
+    selectInventoryType();
+    component.acquisitionForm.patchValue({
+      productSearch: 'Empanada nueva',
+      newProductStock: 10,
+      realCost: 120,
+      unitPublicCost: 5,
+      unitOfMeasure: 'uom-doc',
+      packSize: 12,
+      barcode: '  7509998887776  '
+    });
+    fixture.detectChanges();
+
+    let emitted: AcquisitionFormModel | undefined;
+    component.save.subscribe(model => (emitted = model));
+    component.onSave();
+
+    expect(emitted?.barcode).toBe('  7509998887776  ');
+  });
+
   it('should clear a selected product when switching to a non-inventory type', () => {
     component.acquisitionForm.get('acquisitionTypeOid')?.setValue('mercancia');
     component.onAcquisitionTypeChange();
     component.selectProduct(sampleProducts[0]);
     fixture.detectChanges();
 
-    expect(component.acquisitionForm.get('productSearch')?.value).toEqual(sampleProducts[0]);
+    expect(component.acquisitionForm.get('productSearch')?.value).toBe('Ceviche');
 
     component.acquisitionForm.get('acquisitionTypeOid')?.setValue('gasto');
     component.onAcquisitionTypeChange();
@@ -245,6 +319,38 @@ describe('AcquisitionFormComponent', () => {
 
     expect(component.availableAcquisitionUnits().map(unit => unit.id)).toEqual(['uom-lt']);
     expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBe('uom-lt');
+  });
+
+  it('should fall back to the default catalog unit when the declared units are not loaded', () => {
+    fixture.componentRef.setInput('units', [
+      { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: true },
+      { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false }
+    ]);
+    fixture.detectChanges();
+    selectInventoryType();
+    component.selectProduct({ ...sampleProducts[0], unitOfMeasures: ['uom-missing'] });
+    fixture.detectChanges();
+
+    expect(component.availableAcquisitionUnits().map(unit => unit.id)).toEqual(['uom-kg', 'uom-lt']);
+    expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBe('uom-kg');
+  });
+
+  it('should preselect the default unit when the catalog arrives after selecting a product without units', () => {
+    fixture.componentRef.setInput('units', []);
+    fixture.detectChanges();
+    selectInventoryType();
+    component.selectProduct(sampleProducts[3]);
+    fixture.detectChanges();
+
+    expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBeNull();
+
+    fixture.componentRef.setInput('units', [
+      { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: true },
+      { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false }
+    ]);
+    fixture.detectChanges();
+
+    expect(component.acquisitionForm.get('unitOfMeasure')?.value).toBe('uom-kg');
   });
 
   it('should preselect the company default unit when several units are offered', () => {

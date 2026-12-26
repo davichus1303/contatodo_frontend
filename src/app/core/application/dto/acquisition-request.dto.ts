@@ -7,6 +7,8 @@ export interface CreateAcquisitionRequest {
   acquisitionTypeOid: string;
   productName?: string;
   description?: string;
+  /** Manufacturer barcode of the product; persisted on creation and updated on existing products. */
+  barcode?: string;
   /** Units declared by a brand-new product or backfilled into an existing product that declares none. */
   unitOfMeasures?: string[];
   /** Unit used to register the acquisition. Required by the backend. */

@@ -303,7 +303,8 @@
       "OBSERVATIONS": "Observaciones",
       "BRANCH_SUM_HINT": "La cantidad se calcula como la suma de las cantidades por sucursal",
       "CANCEL": "Cancelar",
-      "SAVE": "Guardar Adquisición"
+      "SAVE": "Guardar Adquisición",
+      "BARCODE": "Código de barras"
     },
     "CONFIRMATION": {
       "TITLE": "Confirmar Adquisición",

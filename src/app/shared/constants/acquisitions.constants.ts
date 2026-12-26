@@ -25,8 +25,11 @@ export const ACQUISITIONS_CONSTANTS = {
     WIDTH: '320px',
     FOCUS_DELAY_MS: 100
   },
-  AUTOCOMPLETE: {
-    MAX_RESULTS: 1000
+  SEARCH: {
+    DEBOUNCE_MS: GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS,
+    MAX_NAME_RESULTS: 5,
+    /** Minimum digits for a search term to be treated as a scanned barcode. */
+    SCANNED_CODE_MIN_LENGTH: 6
   },
   PAGINATION: {
     DEFAULT_PAGE_SIZE: GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE,

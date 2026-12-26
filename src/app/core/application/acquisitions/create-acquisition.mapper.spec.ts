@@ -20,6 +20,7 @@ describe('toCreateAcquisitionRequest', () => {
       observations: null,
       newProductDescription: null,
       newProductStock: null,
+      barcode: null,
       branches: [],
       ...overrides
     };
@@ -143,6 +144,20 @@ describe('toCreateAcquisitionRequest', () => {
       }));
 
       expect(request.unitOfMeasures).toBeUndefined();
+    });
+
+    it('should send the trimmed barcode for new and existing products', () => {
+      const forNewProduct = toCreateAcquisitionRequest(baseModel({
+        isNewProduct: true,
+        barcode: '  7501234567890  '
+      }));
+      expect(forNewProduct.barcode).toBe('7501234567890');
+
+      const forExistingProduct = toCreateAcquisitionRequest(baseModel({
+        isNewProduct: false,
+        barcode: '7501234567890'
+      }));
+      expect(forExistingProduct.barcode).toBe('7501234567890');
     });
 
     it('should send the branch distribution without the display name', () => {
