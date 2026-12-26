@@ -63,15 +63,11 @@ export class NewAcquisitionComponent {
 
   private readonly form = viewChild.required(AcquisitionFormComponent);
 
-  /** Reference data for the form. */
   readonly acquisitionTypes = signal<AcquisitionType[]>([]);
-  /** Name matches returned by the product search for the current term. */
   readonly productOptions = signal<Product[]>([]);
-  /** True while a product search request is in flight. */
   readonly isSearchingProducts = signal<boolean>(false);
   readonly units = signal<UnitOfMeasure[]>([]);
   readonly branches = signal<Branch[]>([]);
-  /** True while an acquisition is being submitted. */
   readonly isSaving = signal<boolean>(false);
 
   private readonly productSearchTerms = new Subject<string>();
