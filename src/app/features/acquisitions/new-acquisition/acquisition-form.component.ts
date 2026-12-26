@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Product, ProductBranch } from '@core/domain/models/product.model';
+import { Product, ProductBranch, PRODUCT_BARCODE_MAX_LENGTH } from '@core/domain/models/product.model';
 import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
 import { Branch } from '@core/domain/models/branch.model';
@@ -16,6 +15,7 @@ import { ACQUISITIONS_CONSTANTS } from '@shared/constants/acquisitions.constants
 import { UnitOfMeasureSelectComponent } from '@shared/components/unit-of-measure-select/unit-of-measure-select.component';
 import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { I18nService } from '@core/i18n/i18n.service';
+import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
 import { AcquisitionFormModel } from './acquisition-form.model';
 
 /**
@@ -35,7 +35,6 @@ import { AcquisitionFormModel } from './acquisition-form.model';
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatAutocompleteModule,
     MatProgressSpinnerModule,
     UnitOfMeasureSelectComponent,
     BranchAssignmentComponent
@@ -49,28 +48,22 @@ export class AcquisitionFormComponent {
   readonly i18nService = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Available acquisition types loaded by the container. */
   readonly acquisitionTypes = input<AcquisitionType[]>([]);
-  /** Known products used to detect brand-new products in the search field. */
-  readonly products = input<Product[]>([]);
-  /** Active units of measure of the company, used by the unit selectors. */
+  readonly productOptions = input<Product[]>([]);
+  readonly isSearchingProducts = input<boolean>(false);
   readonly units = input<UnitOfMeasure[]>([]);
-  /** Non-deleted branches of the company used by the branch assignment table. */
   readonly branches = input<Branch[]>([]);
-  /** True while the container is submitting the acquisition. */
   readonly isSaving = input<boolean>(false);
 
-  /** Emitted when the user requests to save a valid form. */
   readonly save = output<AcquisitionFormModel>();
-  /** Emitted when the user cancels the form. */
   readonly cancel = output<void>();
+  readonly productSearch = output<string>();
 
   readonly acquisitionForm: FormGroup;
   readonly selectedProduct = signal<Product | null>(null);
   readonly productSearchValue = signal<string | Product | null>(null);
   readonly selectedAcquisitionUnitOid = signal<string | null>(null);
 
-  // Mirrored control values driving computed costs/validity.
   readonly realCost = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
   readonly quantity = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
   readonly newProductStock = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
@@ -78,8 +71,8 @@ export class AcquisitionFormComponent {
   readonly selectedAcquisitionTypeId = signal<string | null>(null);
 
   readonly branchAssignments = signal<readonly ProductBranch[]>([]);
-  /** Minimum quantity per branch assignment; acquisitions must distribute at least one unit. */
   readonly branchMinQuantity = ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+
   /**
    * Unit real cost captured from the selected product.
    *
@@ -175,9 +168,12 @@ export class AcquisitionFormComponent {
    * Units offered as the acquisition unit.
    *
    * <p>An existing product only offers the units declared in its attributes;
-   * a brand-new product and a non-inventory acquisition offer every active
-   * unit because the chosen acquisition unit also becomes the product unit
-   * for brand-new products.</p>
+   * when none of them resolves against the loaded catalog — or the product
+   * declares none at all — the full active catalog is offered so the company
+   * default unit can be preselected. A brand-new product and a non-inventory
+   * acquisition always offer every active unit because the chosen
+   * acquisition unit also becomes the product unit for brand-new
+   * products.</p>
    */
   readonly availableAcquisitionUnits = computed<readonly UnitOfMeasure[]>(() => {
     if (!this.affectsInventory()) {
@@ -187,13 +183,10 @@ export class AcquisitionFormComponent {
     const product = this.selectedProduct();
     if (product && !this.isNewProduct()) {
       const declared = product.unitOfMeasures ?? [];
-      if (declared.length === 0) {
-        return this.sortedActiveUnits();
-      }
-
-      return declared
+      const resolved = declared
         .map(oid => this.unitsById().get(oid))
         .filter((unit): unit is UnitOfMeasure => unit !== undefined);
+      return resolved.length > 0 ? resolved : this.sortedActiveUnits();
     }
 
     return this.sortedActiveUnits();
@@ -221,26 +214,16 @@ export class AcquisitionFormComponent {
   );
 
   /**
-   * Existing products available for the autocomplete, flowed from the loaded
-   * reference data. Previously the local list was populated imperatively by
-   * the container; it now derives straight from the {@link products} input.
+   * Whether the typed product name can be registered as a brand-new product.
+   *
+   * <p>The create option is offered while typing a term that does not match
+   * the name of any returned option and no product has been selected.</p>
    */
-  readonly filteredProducts = computed(() => this.products());
-
-  /**
-   * Autocomplete options for the product field: the full existing list when
-   * nothing is being typed, otherwise the products matching the search term.
-   */
-  readonly filteredOptions = computed(() => {
-    const source = this.filteredProducts();
+  readonly canCreateNewProduct = computed(() => {
     const value = this.productSearchValue();
-
-    if (typeof value !== 'string' || value.trim().length === 0) {
-      return source.slice(0, ACQUISITIONS_CONSTANTS.AUTOCOMPLETE.MAX_RESULTS);
-    }
-
-    const term = value.trim().toLowerCase();
-    return source.filter(p => p.name.toLowerCase().includes(term));
+    return typeof value === 'string' &&
+      value.trim().length > 0 &&
+      this.selectedProduct() === null;
   });
 
   constructor() {
@@ -260,8 +243,26 @@ export class AcquisitionFormComponent {
       // New product fields
       newProductDescription: [''],
       newProductStock: [0],
-      newProductUrlPhoto: ['']
+      newProductUrlPhoto: [''],
+      barcode: ['', Validators.maxLength(PRODUCT_BARCODE_MAX_LENGTH)]
     });
+
+    // A scanned code that matched no product lands in the barcode field so the
+    // operator can review or correct it before saving the new product.
+    effect(() => {
+      if (this.isNewProduct() && this.isScannedCodeTerm() && !this.acquisitionForm.get('barcode')?.value) {
+        this.acquisitionForm.get('barcode')?.setValue(this.productSearchValue() as string, { emitEvent: false });
+      }
+    });
+
+    // The unit catalog can arrive after the product was selected; re-resolving
+    // the acquisition unit whenever the offered units change keeps the company
+    // default preselected, e.g. for products that declare no units. Signal
+    // writes are allowed because syncing the control updates the CVA signals.
+    effect(() => {
+      this.availableAcquisitionUnits();
+      this.syncAcquisitionUnitSelection();
+    }, { allowSignalWrites: true });
 
     this.acquisitionForm.get('realCost')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -283,6 +284,7 @@ export class AcquisitionFormComponent {
       .subscribe(value => {
         this.productSearchValue.set(value);
         this.clearStaleSelectedProduct(value);
+        this.productSearch.emit(this.resolveSearchTerm(value));
         this.syncModeState();
       });
     this.acquisitionForm.get('unitOfMeasure')?.valueChanges
@@ -302,6 +304,29 @@ export class AcquisitionFormComponent {
    */
   private sortedActiveUnits(): readonly UnitOfMeasure[] {
     return [...this.units()].sort((first, second) => first.name.localeCompare(second.name));
+  }
+
+  /**
+   * Resolves the term handed to the container's product search.
+   *
+   * <p>Non-inventory acquisitions and the name of the already selected
+   * product emit an empty term so the container clears its options instead
+   * of firing a useless lookup.</p>
+   *
+   * @param value Current product search control value.
+   * @returns Trimmed search term, or an empty string when no search applies.
+   */
+  private resolveSearchTerm(value: unknown): string {
+    if (!this.affectsInventory() || typeof value !== 'string') {
+      return ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+    }
+
+    const term = value.trim();
+    const selected = this.selectedProduct();
+    if (selected && term.toLowerCase() === selected.name.trim().toLowerCase()) {
+      return ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+    }
+    return term;
   }
 
   /**
@@ -393,6 +418,10 @@ export class AcquisitionFormComponent {
    * @returns true if product doesn't exist in database, false if it exists
    */
   isNewProduct(): boolean {
+    if (this.selectedProduct() !== null || this.isSearchingProducts()) {
+      return false;
+    }
+
     const productSearchValue = this.productSearchValue();
     if (!productSearchValue || typeof productSearchValue !== 'string') {
       return false;
@@ -403,12 +432,27 @@ export class AcquisitionFormComponent {
       return false;
     }
 
-    // Search for exact match in database products
-    const existsInDatabase = this.filteredProducts().some(p =>
-      p.name.toLowerCase() === searchTerm
+    // The typed name only counts as new once the settled options prove no
+    // existing product carries that exact name.
+    return !this.productOptions().some(p =>
+      p.name.trim().toLowerCase() === searchTerm
     );
+  }
 
-    return !existsInDatabase;
+  /**
+   * Whether the current search term looks like a code captured by a scanner.
+   *
+   * <p>Barcodes and SKUs are digit sequences, so a term made only of digits
+   * with a plausible length is treated as a scanned code that can prefill the
+   * barcode field of a brand-new product.</p>
+   *
+   * @returns True when the typed term is a digit sequence long enough to be a code.
+   */
+  private isScannedCodeTerm(): boolean {
+    const value = this.productSearchValue();
+    return typeof value === 'string' &&
+      value.trim().length >= ACQUISITIONS_CONSTANTS.SEARCH.SCANNED_CODE_MIN_LENGTH &&
+      /^\d+$/.test(value.trim());
   }
 
   /**
@@ -508,6 +552,7 @@ export class AcquisitionFormComponent {
     const productSearchControl = this.acquisitionForm.get('productSearch');
     const unitOfMeasureControl = this.acquisitionForm.get('unitOfMeasure');
     const packSizeControl = this.acquisitionForm.get('packSize');
+    const barcodeControl = this.acquisitionForm.get('barcode');
 
     const selectedId = this.acquisitionForm.get('acquisitionTypeOid')?.value;
     const selectedType = this.acquisitionTypes().find(type => type.id === selectedId);
@@ -525,6 +570,7 @@ export class AcquisitionFormComponent {
     newProductUrlPhotoControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
     unitOfMeasureControl?.setValue(null);
     packSizeControl?.setValue(null, { emitEvent: false });
+    barcodeControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
     this.selectedProduct.set(null);
     this.manualUnitRealCost.set(null);
     this.branchAssignments.set([]);
@@ -608,10 +654,11 @@ export class AcquisitionFormComponent {
     this.selectedProduct.set(product);
     this.manualUnitRealCost.set(product.unitRealCost);
     this.acquisitionForm.patchValue({
-      productSearch: product,
+      productSearch: product.name,
       realCost: product.realCost,
       unitPublicCost: product.unitPublicCost,
-      packSize: null
+      packSize: null,
+      barcode: product.barcode ?? ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
     });
     this.syncRealCostWithBranches(this.branchAssignmentsTotal());
     this.syncModeState();
@@ -693,6 +740,7 @@ export class AcquisitionFormComponent {
       observations: value('observations'),
       newProductDescription: value('newProductDescription'),
       newProductStock: value('newProductStock'),
+      barcode: value('barcode'),
       branches: affectsInventory ? [...this.branchAssignments()] : []
     };
   }
@@ -746,7 +794,8 @@ export class AcquisitionFormComponent {
       packSize: null,
       newProductDescription: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
       newProductStock: ACQUISITIONS_CONSTANTS.NUMBERS.ZERO,
-      newProductUrlPhoto: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
+      newProductUrlPhoto: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
+      barcode: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
     });
     this.selectedProduct.set(null);
     this.selectedAcquisitionUnitOid.set(null);
@@ -756,12 +805,12 @@ export class AcquisitionFormComponent {
   }
 
   /**
-   * Displays the product name in the autocomplete.
+   * Formats a product price for the search option buttons.
    *
-   * @param product Product to display.
-   * @returns Product name or empty string.
+   * @param value Amount to format.
+   * @returns Localized currency text.
    */
-  displayProduct(product?: Product): string {
-    return product ? product.name : ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+  formatCurrency(value: number): string {
+    return formatCurrencyUtil(value);
   }
 }

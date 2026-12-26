@@ -92,6 +92,43 @@ form {
   }
 }
 
+.search-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: -8px 0 12px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-transform: none;
+  }
+
+  .result-name {
+    font-weight: 500;
+  }
+
+  .result-code {
+    color: #666;
+    font-size: 12px;
+  }
+
+  .result-price {
+    margin-left: auto;
+    font-weight: 600;
+  }
+}
+
+.create-product-option {
+  display: block;
+  width: 100%;
+  margin: -8px 0 12px;
+  text-transform: none;
+  text-align: left;
+  justify-content: flex-start;
+}
+
 @media (max-width: 768px) {
   form {
     grid-template-columns: 1fr;

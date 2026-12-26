@@ -50,6 +50,9 @@ export function toCreateAcquisitionRequest(
     if (model.unitOfMeasures.length > 0) {
       request.unitOfMeasures = [...model.unitOfMeasures];
     }
+    if (model.barcode) {
+      request.barcode = model.barcode.trim();
+    }
     if (model.isNewProduct) {
       if (model.newProductDescription) {
         request.description = model.newProductDescription;
