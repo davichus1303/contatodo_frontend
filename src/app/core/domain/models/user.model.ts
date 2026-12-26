@@ -6,11 +6,19 @@ import { createRole, Role } from './role.model';
 import { Company, createCompany } from './company.model';
 
 /**
+ * Branch reference resolved alongside a user by the backend.
+ */
+export interface UserBranch {
+  readonly oid: string;
+  readonly name: string;
+}
+
+/**
  * Authenticated user information stored with the session.
  *
  * When a user is listed in the users catalog or read as the current profile the
- * backend also resolves its related {@link Role} and {@link Company}; the login
- * response leaves them undefined.
+ * backend also resolves its related {@link Role}, {@link Company} and branch;
+ * the login response leaves them undefined.
  */
 export interface User {
   readonly id: string;
@@ -19,12 +27,14 @@ export interface User {
   readonly name: string;
   readonly phoneNumber?: string | null;
   readonly companyOid?: string | null;
+  readonly branchOid?: string | null;
   readonly createdDate: string;
   readonly updatedDate: string;
   readonly active: boolean;
   readonly isFirstLogin?: boolean;
   readonly role?: Role | null;
   readonly company?: Company | null;
+  readonly branch?: UserBranch | null;
 }
 
 /**
@@ -59,7 +69,7 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
   if (!isNonEmptyString(raw['name'])) {
     errors.push(domainError('name', 'User name must be a non-empty string.'));
   }
-  for (const field of ['createdDate', 'updatedDate', 'phoneNumber'] as const) {
+  for (const field of ['createdDate', 'updatedDate', 'phoneNumber', 'branchOid'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
       errors.push(domainError(field, `User ${field} must be a string when present.`));
@@ -100,6 +110,25 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
     }
   }
 
+  let branch: UserBranch | null | undefined;
+  const rawBranch = raw['branch'];
+  if (rawBranch === undefined) {
+    branch = undefined;
+  } else if (rawBranch === null) {
+    branch = null;
+  } else if (
+    isRecord(rawBranch) &&
+    isNonEmptyString(rawBranch['oid']) &&
+    isNonEmptyString(rawBranch['name'])
+  ) {
+    branch = {
+      oid: (rawBranch['oid'] as string).trim(),
+      name: (rawBranch['name'] as string).trim()
+    };
+  } else {
+    errors.push(domainError('branch', 'User branch must carry a non-empty oid and name.'));
+  }
+
   if (errors.length > 0) {
     return err(errors);
   }
@@ -111,11 +140,13 @@ export function createUser(raw: unknown): Result<User, readonly DomainError[]> {
     name: (raw['name'] as string).trim(),
     phoneNumber: optionalString(raw['phoneNumber']),
     companyOid: optionalString(raw['companyOid']),
+    branchOid: optionalString(raw['branchOid']),
     createdDate: optionalString(raw['createdDate']) ?? '',
     updatedDate: optionalString(raw['updatedDate']) ?? '',
     active: raw['active'] === true,
     isFirstLogin: raw['isFirstLogin'] === true || raw['firstLogin'] === true,
     role,
-    company
+    company,
+    branch
   });
 }

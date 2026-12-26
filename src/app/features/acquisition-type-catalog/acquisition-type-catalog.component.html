@@ -2,10 +2,20 @@
   <div class="page-header">
     <div>
       <h1>{{ i18nService.translate('ACQUISITION_TYPE_CATALOG.TITLE') }}</h1>
-      <p>{{ i18nService.translate('ACQUISITION_TYPE_CATALOG.SUBTITLE') }}</p>
+      @if (canSelectCompany) {
+        <mat-form-field appearance="outline" class="company-selector">
+          <mat-label>{{ i18nService.translate('ACQUISITION_TYPE_CATALOG.SELECT_COMPANY') }}</mat-label>
+          <mat-select [value]="companyOid()" (selectionChange)="onCompanySelected($event.value)">
+            @for (company of companies(); track company.id) {
+              <mat-option [value]="company.id">{{ company.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      <p *ngIf="!canSelectCompany">{{ i18nService.translate('ACQUISITION_TYPE_CATALOG.SUBTITLE') }}</p>
     </div>
     <div class="actions">
-      <button *appPermission="'/acquisition-type-catalog'; action: 'create'"  mat-raised-button color="primary" (click)="openCreateDialog()">
+      <button *appPermission="'/acquisition-type-catalog'; action: 'create'"  mat-raised-button color="primary" (click)="openCreateDialog()" [disabled]="isCreateDisabled()">
         <mat-icon>add</mat-icon>
         <span>{{ i18nService.translate('ACQUISITION_TYPE_CATALOG.NEW_BUTTON') }}</span>
       </button>
@@ -56,6 +66,15 @@
             @if (type.description) {
               <p class="description">{{ type.description }}</p>
             }
+            <p class="inventory-impact">
+              <mat-icon>inventory_2</mat-icon>
+              <span>
+                {{ i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.LABEL') }}:
+                {{ type.affectsInventory
+                  ? i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.YES')
+                  : i18nService.translate('ACQUISITION_TYPE_CATALOG.INVENTORY_IMPACT.NO') }}
+              </span>
+            </p>
             <div class="card-actions">
               <button mat-icon-button color="primary" [title]="i18nService.translate('ACQUISITION_TYPE_CATALOG.ACTIONS.EDIT')" (click)="openEditDialog(type)">
                 <mat-icon>edit</mat-icon>

@@ -1,20 +1,21 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Product } from '@core/domain/models/product.model';
+import { Product, ProductBranch, PRODUCT_BARCODE_MAX_LENGTH } from '@core/domain/models/product.model';
 import { AcquisitionType } from '@core/domain/models/acquisition-type.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ACQUISITIONS_CONSTANTS } from '@shared/constants/acquisitions.constants';
 import { UnitOfMeasureSelectComponent } from '@shared/components/unit-of-measure-select/unit-of-measure-select.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { I18nService } from '@core/i18n/i18n.service';
+import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
 import { AcquisitionFormModel } from './acquisition-form.model';
 
 /**
@@ -31,13 +32,12 @@ import { AcquisitionFormModel } from './acquisition-form.model';
     CommonModule,
     ReactiveFormsModule,
     MatButtonModule,
-    MatIconModule,
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatAutocompleteModule,
     MatProgressSpinnerModule,
-    UnitOfMeasureSelectComponent
+    UnitOfMeasureSelectComponent,
+    BranchAssignmentComponent
   ],
   templateUrl: './acquisition-form.component.html',
   styleUrls: ['./acquisition-form.component.scss'],
@@ -48,32 +48,106 @@ export class AcquisitionFormComponent {
   readonly i18nService = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Available acquisition types loaded by the container. */
   readonly acquisitionTypes = input<AcquisitionType[]>([]);
-  /** Known products used to detect brand-new products in the search field. */
-  readonly products = input<Product[]>([]);
-  /** Active units of measure of the company, used by the unit selectors. */
+  readonly productOptions = input<Product[]>([]);
+  readonly isSearchingProducts = input<boolean>(false);
   readonly units = input<UnitOfMeasure[]>([]);
-  /** True while the container is submitting the acquisition. */
+  readonly branches = input<Branch[]>([]);
   readonly isSaving = input<boolean>(false);
 
-  /** Emitted when the user requests to save a valid form. */
   readonly save = output<AcquisitionFormModel>();
-  /** Emitted when the user cancels the form. */
   readonly cancel = output<void>();
+  readonly productSearch = output<string>();
 
   readonly acquisitionForm: FormGroup;
   readonly selectedProduct = signal<Product | null>(null);
   readonly productSearchValue = signal<string | Product | null>(null);
-  readonly selectedNewProductUnitOids = signal<readonly string[]>([]);
   readonly selectedAcquisitionUnitOid = signal<string | null>(null);
 
-  // Mirrored control values driving computed costs/validity.
   readonly realCost = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
-  readonly quantity = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ONE);
+  readonly quantity = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
   readonly newProductStock = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
 
   readonly selectedAcquisitionTypeId = signal<string | null>(null);
+
+  readonly branchAssignments = signal<readonly ProductBranch[]>([]);
+  readonly branchMinQuantity = ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+
+  /**
+   * Unit real cost captured from the selected product.
+   *
+   * <p>Editable only while an existing product is acquired through the branch
+   * table; it drives the default real cost as `unit cost × branch total`.</p>
+   */
+  readonly manualUnitRealCost = signal<number | null>(null);
+
+  /**
+   * Active branches that can receive acquired stock.
+   *
+   * <p>Inactive branches are excluded because the backend rejects them, so a
+   * company without active branches sees no branch section at all.</p>
+   */
+  readonly activeBranches = computed(() => this.branches().filter(branch => branch.isActive));
+
+  /** Whether the branch assignment section applies to the current acquisition. */
+  readonly showBranchSection = computed(
+    () => this.affectsInventory() && this.activeBranches().length > 0
+  );
+
+  readonly hasBranchAssignments = computed(() => this.branchAssignments().length > 0);
+
+  /**
+   * Whether the unit real cost is a manual input instead of the derived display.
+   *
+   * <p>Only an existing product acquired through the branch table exposes the
+   * unit real cost as editable, seeded from the product itself.</p>
+   */
+  readonly isUnitRealCostEditable = computed(
+    () => this.showBranchSection() && this.selectedProduct() !== null && !this.isNewProduct()
+  );
+
+  /** Quantity being acquired, in the acquisition unit. */
+  private readonly acquiredQuantity = computed(() =>
+    this.isNewProduct()
+      ? (this.newProductStock() || ACQUISITIONS_CONSTANTS.NUMBERS.ZERO)
+      : (this.quantity() || ACQUISITIONS_CONSTANTS.NUMBERS.ZERO)
+  );
+
+  private readonly branchAssignmentsTotal = computed(() =>
+    this.branchAssignments().reduce((sum, branch) => sum + branch.quantity, 0)
+  );
+
+  /**
+   * Branch total expressed in base units.
+   *
+   * <p>Pack acquisitions multiply the total by the product pack size, matching
+   * the backend conversion that keeps inventory in base units.</p>
+   *
+   * @param total Branch total in the acquisition unit.
+   * @returns Total expressed in base units.
+   */
+  private branchBaseTotal(total: number): number {
+    const packSize = this.selectedProduct()?.packSize;
+    const factor = this.selectedAcquisitionUnitIsPack() && packSize ? packSize : ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+    return total * factor;
+  }
+
+  /**
+   * Whether the branch table satisfies the inventory rules.
+   *
+   * <p>When branches exist, at least one assignment is required and the
+   * quantities must add up to the acquired quantity, mirroring the backend
+   * invariant that keeps the branch breakdown equal to the stock delta.</p>
+   */
+  readonly branchAssignmentsValid = computed(() => {
+    if (!this.showBranchSection()) {
+      return true;
+    }
+    if (!this.hasBranchAssignments()) {
+      return false;
+    }
+    return this.branchAssignmentsTotal() === this.acquiredQuantity();
+  });
 
   readonly selectedAcquisitionType = computed(() => {
     const id = this.selectedAcquisitionTypeId();
@@ -94,9 +168,12 @@ export class AcquisitionFormComponent {
    * Units offered as the acquisition unit.
    *
    * <p>An existing product only offers the units declared in its attributes;
-   * a brand-new product offers the units selected as its attributes; a
-   * non-inventory acquisition offers every active unit because it has no
-   * product catalog entry to constrain the choice.</p>
+   * when none of them resolves against the loaded catalog — or the product
+   * declares none at all — the full active catalog is offered so the company
+   * default unit can be preselected. A brand-new product and a non-inventory
+   * acquisition always offer every active unit because the chosen
+   * acquisition unit also becomes the product unit for brand-new
+   * products.</p>
    */
   readonly availableAcquisitionUnits = computed<readonly UnitOfMeasure[]>(() => {
     if (!this.affectsInventory()) {
@@ -106,18 +183,13 @@ export class AcquisitionFormComponent {
     const product = this.selectedProduct();
     if (product && !this.isNewProduct()) {
       const declared = product.unitOfMeasures ?? [];
-      if (declared.length === 0) {
-        return this.sortedActiveUnits();
-      }
-
-      return declared
+      const resolved = declared
         .map(oid => this.unitsById().get(oid))
         .filter((unit): unit is UnitOfMeasure => unit !== undefined);
+      return resolved.length > 0 ? resolved : this.sortedActiveUnits();
     }
 
-    return this.selectedNewProductUnitOids()
-      .map(oid => this.unitsById().get(oid))
-      .filter((unit): unit is UnitOfMeasure => unit !== undefined);
+    return this.sortedActiveUnits();
   });
 
   /** Unit currently selected to register the acquisition. */
@@ -132,64 +204,65 @@ export class AcquisitionFormComponent {
   );
 
   /**
-   * Whether the selected new-product attributes include a pack unit.
+   * Whether the acquisition unit of a brand-new product is a pack.
    *
    * <p>Pack size is only offered for brand-new products, so an existing
    * product always resolves to false even if its acquisition unit is a pack.</p>
    */
-  readonly hasPackUnitSelected = computed(() => {
-    if (!this.affectsInventory() || !this.isNewProduct()) {
-      return false;
-    }
-
-    return this.selectedNewProductUnitOids().some(
-      oid => this.unitsById().get(oid)?.isPack === true
-    );
-  });
+  readonly hasPackUnitSelected = computed(
+    () => this.affectsInventory() && this.isNewProduct() && this.selectedAcquisitionUnit()?.isPack === true
+  );
 
   /**
-   * Existing products available for the autocomplete, flowed from the loaded
-   * reference data. Previously the local list was populated imperatively by
-   * the container; it now derives straight from the {@link products} input.
+   * Whether the typed product name can be registered as a brand-new product.
+   *
+   * <p>The create option is offered while typing a term that does not match
+   * the name of any returned option and no product has been selected.</p>
    */
-  readonly filteredProducts = computed(() => this.products());
-
-  /**
-   * Autocomplete options for the product field: the full existing list when
-   * nothing is being typed, otherwise the products matching the search term.
-   */
-  readonly filteredOptions = computed(() => {
-    const source = this.filteredProducts();
+  readonly canCreateNewProduct = computed(() => {
     const value = this.productSearchValue();
-
-    if (typeof value !== 'string' || value.trim().length === 0) {
-      return source.slice(0, ACQUISITIONS_CONSTANTS.AUTOCOMPLETE.MAX_RESULTS);
-    }
-
-    const term = value.trim().toLowerCase();
-    return source.filter(p => p.name.toLowerCase().includes(term));
+    return typeof value === 'string' &&
+      value.trim().length > 0 &&
+      this.selectedProduct() === null;
   });
 
   constructor() {
     this.acquisitionForm = this.fb.group({
       productSearch: [null],
       acquisitionTypeOid: ['', Validators.required],
-      quantity: [1, [Validators.required, Validators.min(1)]],
+      quantity: [0, [Validators.required, Validators.min(1)]],
       realCost: [0, [Validators.required, Validators.min(0)]],
       unitPublicCost: [0, [Validators.min(0)]],
       supplierName: [''],
       invoiceNumber: [''],
       observations: [''],
-      // Product attribute fields (brand-new products only)
-      unitOfMeasures: [[]],
-      // Acquisition unit shared by every flow
+      // Acquisition unit shared by every flow; for brand-new products it
+      // also becomes the product unit
       unitOfMeasure: [null, Validators.required],
       packSize: [null],
       // New product fields
       newProductDescription: [''],
       newProductStock: [0],
-      newProductUrlPhoto: ['']
+      newProductUrlPhoto: [''],
+      barcode: ['', Validators.maxLength(PRODUCT_BARCODE_MAX_LENGTH)]
     });
+
+    // A scanned code that matched no product lands in the barcode field so the
+    // operator can review or correct it before saving the new product.
+    effect(() => {
+      if (this.isNewProduct() && this.isScannedCodeTerm() && !this.acquisitionForm.get('barcode')?.value) {
+        this.acquisitionForm.get('barcode')?.setValue(this.productSearchValue() as string, { emitEvent: false });
+      }
+    });
+
+    // The unit catalog can arrive after the product was selected; re-resolving
+    // the acquisition unit whenever the offered units change keeps the company
+    // default preselected, e.g. for products that declare no units. Signal
+    // writes are allowed because syncing the control updates the CVA signals.
+    effect(() => {
+      this.availableAcquisitionUnits();
+      this.syncAcquisitionUnitSelection();
+    }, { allowSignalWrites: true });
 
     this.acquisitionForm.get('realCost')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -199,7 +272,7 @@ export class AcquisitionFormComponent {
     this.acquisitionForm.get('quantity')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
-        this.quantity.set(value || ACQUISITIONS_CONSTANTS.NUMBERS.ONE);
+        this.quantity.set(value ?? ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
       });
     this.acquisitionForm.get('newProductStock')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -211,14 +284,8 @@ export class AcquisitionFormComponent {
       .subscribe(value => {
         this.productSearchValue.set(value);
         this.clearStaleSelectedProduct(value);
+        this.productSearch.emit(this.resolveSearchTerm(value));
         this.syncModeState();
-      });
-    this.acquisitionForm.get('unitOfMeasures')?.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(value => {
-        this.selectedNewProductUnitOids.set(Array.isArray(value) ? value : []);
-        this.syncAcquisitionUnitSelection();
-        this.syncPackSizeState();
       });
     this.acquisitionForm.get('unitOfMeasure')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -226,6 +293,7 @@ export class AcquisitionFormComponent {
         this.selectedAcquisitionUnitOid.set(
           typeof value === 'string' && value.length > 0 ? value : null
         );
+        this.syncPackSizeState();
       });
   }
 
@@ -236,6 +304,29 @@ export class AcquisitionFormComponent {
    */
   private sortedActiveUnits(): readonly UnitOfMeasure[] {
     return [...this.units()].sort((first, second) => first.name.localeCompare(second.name));
+  }
+
+  /**
+   * Resolves the term handed to the container's product search.
+   *
+   * <p>Non-inventory acquisitions and the name of the already selected
+   * product emit an empty term so the container clears its options instead
+   * of firing a useless lookup.</p>
+   *
+   * @param value Current product search control value.
+   * @returns Trimmed search term, or an empty string when no search applies.
+   */
+  private resolveSearchTerm(value: unknown): string {
+    if (!this.affectsInventory() || typeof value !== 'string') {
+      return ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+    }
+
+    const term = value.trim();
+    const selected = this.selectedProduct();
+    if (selected && term.toLowerCase() === selected.name.trim().toLowerCase()) {
+      return ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+    }
+    return term;
   }
 
   /**
@@ -259,22 +350,12 @@ export class AcquisitionFormComponent {
   }
 
   /**
-   * Synchronizes the validators and derived state with the current mode.
+   * Synchronizes the derived state with the current mode.
    *
-   * <p>Product units and pack size only apply to brand-new products that
-   * affect inventory; the acquisition unit is always required.</p>
+   * <p>The acquisition unit is always required; for brand-new products it
+   * also becomes the product unit, so pack size rules follow its selection.</p>
    */
   private syncModeState(): void {
-    const unitOfMeasuresControl = this.acquisitionForm.get('unitOfMeasures');
-    if (this.affectsInventory() && this.isNewProduct()) {
-      unitOfMeasuresControl?.setValidators([Validators.required]);
-    } else {
-      unitOfMeasuresControl?.clearValidators();
-    }
-    unitOfMeasuresControl?.updateValueAndValidity({ emitEvent: false });
-
-    const selected = unitOfMeasuresControl?.value;
-    this.selectedNewProductUnitOids.set(Array.isArray(selected) ? selected : []);
     this.syncAcquisitionUnitSelection();
     this.syncPackSizeState();
   }
@@ -283,8 +364,9 @@ export class AcquisitionFormComponent {
    * Keeps the acquisition unit within the units offered by the current mode.
    *
    * <p>When the operator has exactly one option it is selected automatically;
-   * otherwise a unit that is no longer offered is cleared so the payload never
-   * carries an invalid identifier.</p>
+   * with several options the company default unit is preselected. Otherwise a
+   * unit that is no longer offered is cleared so the payload never carries an
+   * invalid identifier.</p>
    */
   private syncAcquisitionUnitSelection(): void {
     const available = this.availableAcquisitionUnits();
@@ -297,6 +379,12 @@ export class AcquisitionFormComponent {
 
     if (available.length === 1) {
       control?.setValue(available[0].id);
+      return;
+    }
+
+    const defaultUnit = available.find(unit => unit.isDefault);
+    if (defaultUnit) {
+      control?.setValue(defaultUnit.id);
       return;
     }
 
@@ -330,6 +418,10 @@ export class AcquisitionFormComponent {
    * @returns true if product doesn't exist in database, false if it exists
    */
   isNewProduct(): boolean {
+    if (this.selectedProduct() !== null || this.isSearchingProducts()) {
+      return false;
+    }
+
     const productSearchValue = this.productSearchValue();
     if (!productSearchValue || typeof productSearchValue !== 'string') {
       return false;
@@ -340,12 +432,27 @@ export class AcquisitionFormComponent {
       return false;
     }
 
-    // Search for exact match in database products
-    const existsInDatabase = this.filteredProducts().some(p =>
-      p.name.toLowerCase() === searchTerm
+    // The typed name only counts as new once the settled options prove no
+    // existing product carries that exact name.
+    return !this.productOptions().some(p =>
+      p.name.trim().toLowerCase() === searchTerm
     );
+  }
 
-    return !existsInDatabase;
+  /**
+   * Whether the current search term looks like a code captured by a scanner.
+   *
+   * <p>Barcodes and SKUs are digit sequences, so a term made only of digits
+   * with a plausible length is treated as a scanned code that can prefill the
+   * barcode field of a brand-new product.</p>
+   *
+   * @returns True when the typed term is a digit sequence long enough to be a code.
+   */
+  private isScannedCodeTerm(): boolean {
+    const value = this.productSearchValue();
+    return typeof value === 'string' &&
+      value.trim().length >= ACQUISITIONS_CONSTANTS.SEARCH.SCANNED_CODE_MIN_LENGTH &&
+      /^\d+$/.test(value.trim());
   }
 
   /**
@@ -369,7 +476,6 @@ export class AcquisitionFormComponent {
         ? (this.acquisitionForm.get('newProductStock')?.value > 0)
         : (this.acquisitionForm.get('quantity')?.valid ?? false);
       const unitPublicCostValid = this.acquisitionForm.get('unitPublicCost')?.valid ?? false;
-      const newProductUnitsValid = !isNewProduct || this.hasValidNewProductUnits();
       const packSizeValid = !isNewProduct || !this.hasPackUnitSelected() || this.isPackSizeValid();
 
       return hasProduct &&
@@ -378,8 +484,8 @@ export class AcquisitionFormComponent {
              realCostValid &&
              unitPublicCostValid &&
              unitOfMeasureValid &&
-             newProductUnitsValid &&
              packSizeValid &&
+             this.branchAssignmentsValid() &&
              (!isNewProduct || this.productFieldsValid());
     }
 
@@ -400,16 +506,6 @@ export class AcquisitionFormComponent {
     return typeof current === 'string' &&
       current.length > 0 &&
       this.availableAcquisitionUnits().some(unit => unit.id === current);
-  }
-
-  /**
-   * Whether a brand-new product declares at least one known active unit.
-   *
-   * @returns True when the attribute units are valid.
-   */
-  private hasValidNewProductUnits(): boolean {
-    const selected = this.selectedNewProductUnitOids();
-    return selected.length > 0 && selected.every(oid => this.unitsById().has(oid));
   }
 
   /**
@@ -454,9 +550,9 @@ export class AcquisitionFormComponent {
     const newProductStockControl = this.acquisitionForm.get('newProductStock');
     const newProductUrlPhotoControl = this.acquisitionForm.get('newProductUrlPhoto');
     const productSearchControl = this.acquisitionForm.get('productSearch');
-    const unitOfMeasuresControl = this.acquisitionForm.get('unitOfMeasures');
     const unitOfMeasureControl = this.acquisitionForm.get('unitOfMeasure');
     const packSizeControl = this.acquisitionForm.get('packSize');
+    const barcodeControl = this.acquisitionForm.get('barcode');
 
     const selectedId = this.acquisitionForm.get('acquisitionTypeOid')?.value;
     const selectedType = this.acquisitionTypes().find(type => type.id === selectedId);
@@ -467,15 +563,17 @@ export class AcquisitionFormComponent {
     // (legacy only cleared them when leaving inventory types).
     realCostControl?.setValue(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
     unitPublicCostControl?.setValue(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
-    quantityControl?.setValue(ACQUISITIONS_CONSTANTS.NUMBERS.ONE);
+    quantityControl?.setValue(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
     productSearchControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
     newProductDescriptionControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
     newProductStockControl?.setValue(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
     newProductUrlPhotoControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
-    unitOfMeasuresControl?.setValue([]);
     unitOfMeasureControl?.setValue(null);
     packSizeControl?.setValue(null, { emitEvent: false });
+    barcodeControl?.setValue(ACQUISITIONS_CONSTANTS.STRINGS.EMPTY);
     this.selectedProduct.set(null);
+    this.manualUnitRealCost.set(null);
+    this.branchAssignments.set([]);
 
     if (affectsInv) {
       // Add required validators back
@@ -497,11 +595,54 @@ export class AcquisitionFormComponent {
     newProductDescriptionControl?.updateValueAndValidity();
     newProductStockControl?.updateValueAndValidity();
     newProductUrlPhotoControl?.updateValueAndValidity();
-    unitOfMeasuresControl?.updateValueAndValidity({ emitEvent: false });
     unitOfMeasureControl?.updateValueAndValidity();
     packSizeControl?.updateValueAndValidity({ emitEvent: false });
 
     this.syncModeState();
+  }
+
+  /**
+   * Applies the branch total emitted by the shared assignment table.
+   *
+   * <p>The acquired quantity is derived from the branch breakdown, so the
+   * total lands on the quantity control of the current flow: `quantity` for
+   * existing products and `newProductStock` for brand-new products.</p>
+   *
+   * @param total Sum of the assigned branch quantities.
+   */
+  onBranchTotalChange(total: number): void {
+    const controlName = this.isNewProduct() ? 'newProductStock' : 'quantity';
+    this.acquisitionForm.get(controlName)?.setValue(total);
+    this.syncRealCostWithBranches(total);
+  }
+
+  /**
+   * Reads the unit real cost typed for an existing product acquired by branches.
+   *
+   * @param event Input event of the unit real cost field.
+   */
+  onUnitRealCostInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value.trim();
+    const parsed = value === '' ? null : Number(value);
+    this.manualUnitRealCost.set(parsed !== null && !Number.isNaN(parsed) ? parsed : null);
+    this.syncRealCostWithBranches(this.branchAssignmentsTotal());
+  }
+
+  /**
+   * Defaults the real cost to `unit real cost × branch total in base units`.
+   *
+   * <p>Only applies while an existing product is distributed through the
+   * branch table; the control stays editable so the operator can override the
+   * suggestion until the next branch or unit cost change.</p>
+   *
+   * @param total Branch total in the acquisition unit.
+   */
+  private syncRealCostWithBranches(total: number): void {
+    const unitCost = this.manualUnitRealCost();
+    if (!this.isUnitRealCostEditable() || unitCost === null) {
+      return;
+    }
+    this.acquisitionForm.get('realCost')?.setValue(unitCost * this.branchBaseTotal(total));
   }
 
   /**
@@ -511,13 +652,15 @@ export class AcquisitionFormComponent {
    */
   selectProduct(product: Product): void {
     this.selectedProduct.set(product);
+    this.manualUnitRealCost.set(product.unitRealCost);
     this.acquisitionForm.patchValue({
-      productSearch: product,
+      productSearch: product.name,
       realCost: product.realCost,
       unitPublicCost: product.unitPublicCost,
-      unitOfMeasures: [],
-      packSize: null
+      packSize: null,
+      barcode: product.barcode ?? ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
     });
+    this.syncRealCostWithBranches(this.branchAssignmentsTotal());
     this.syncModeState();
   }
 
@@ -526,10 +669,10 @@ export class AcquisitionFormComponent {
    */
   selectNewProductOption(): void {
     this.selectedProduct.set(null);
+    this.manualUnitRealCost.set(null);
     this.acquisitionForm.patchValue({
       realCost: 0,
       unitPublicCost: 0,
-      unitOfMeasures: [],
       unitOfMeasure: null,
       packSize: null
     });
@@ -596,18 +739,20 @@ export class AcquisitionFormComponent {
       invoiceNumber: value('invoiceNumber'),
       observations: value('observations'),
       newProductDescription: value('newProductDescription'),
-      newProductStock: value('newProductStock')
+      newProductStock: value('newProductStock'),
+      barcode: value('barcode'),
+      branches: affectsInventory ? [...this.branchAssignments()] : []
     };
   }
 
   /**
    * Resolves the product units carried by the request.
    *
-   * <p>A brand-new product sends the units selected as attributes. An existing
-   * product that declares none sends the acquisition unit so the backend can
-   * backfill the association while leaving the rest of the product untouched.
-   * Existing products with units send nothing because their attributes are
-   * read-only.</p>
+   * <p>A brand-new product sends the acquisition unit as its only declared
+   * unit. An existing product that declares none sends the acquisition unit
+   * so the backend can backfill the association while leaving the rest of
+   * the product untouched. Existing products with units send nothing because
+   * their attributes are read-only.</p>
    *
    * @param isNewProduct Whether the acquisition creates a product.
    * @param affectsInventory Whether the type affects inventory.
@@ -624,7 +769,7 @@ export class AcquisitionFormComponent {
     }
 
     if (isNewProduct) {
-      return [...this.selectedNewProductUnitOids()];
+      return unitOfMeasure ? [unitOfMeasure] : [];
     }
 
     const product = this.selectedProduct();
@@ -639,32 +784,33 @@ export class AcquisitionFormComponent {
     this.acquisitionForm.reset({
       productSearch: null,
       acquisitionTypeOid: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
-      quantity: ACQUISITIONS_CONSTANTS.NUMBERS.ONE,
+      quantity: ACQUISITIONS_CONSTANTS.NUMBERS.ZERO,
       realCost: ACQUISITIONS_CONSTANTS.NUMBERS.ZERO,
       unitPublicCost: ACQUISITIONS_CONSTANTS.NUMBERS.ZERO,
       supplierName: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
       invoiceNumber: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
       observations: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
-      unitOfMeasures: [],
       unitOfMeasure: null,
       packSize: null,
       newProductDescription: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
       newProductStock: ACQUISITIONS_CONSTANTS.NUMBERS.ZERO,
-      newProductUrlPhoto: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
+      newProductUrlPhoto: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY,
+      barcode: ACQUISITIONS_CONSTANTS.STRINGS.EMPTY
     });
     this.selectedProduct.set(null);
-    this.selectedNewProductUnitOids.set([]);
     this.selectedAcquisitionUnitOid.set(null);
+    this.manualUnitRealCost.set(null);
+    this.branchAssignments.set([]);
     this.syncModeState();
   }
 
   /**
-   * Displays the product name in the autocomplete.
+   * Formats a product price for the search option buttons.
    *
-   * @param product Product to display.
-   * @returns Product name or empty string.
+   * @param value Amount to format.
+   * @returns Localized currency text.
    */
-  displayProduct(product?: Product): string {
-    return product ? product.name : ACQUISITIONS_CONSTANTS.STRINGS.EMPTY;
+  formatCurrency(value: number): string {
+    return formatCurrencyUtil(value);
   }
 }

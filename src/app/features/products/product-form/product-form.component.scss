@@ -9,6 +9,10 @@
   gap: 1rem;
 }
 
+.margin-top {
+  margin-top: 1rem;
+}
+
 .full-width {
   grid-column: 1 / -1;
 }
@@ -16,5 +20,10 @@
 @media (min-width: 768px) {
   .form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .warning-hint {
+    color: #a29203;
+    font-size: 9px;
   }
 }

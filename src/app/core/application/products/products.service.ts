@@ -5,8 +5,9 @@ import { ApiResponse } from '../ports/api-response.interface';
 import { createProduct, Product } from '../../domain/models/product.model';
 import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
-import { mapProducts } from './product.mapper';
+import { mapProductPage, mapProducts } from './product.mapper';
 import { PRODUCTS_URL } from '../../config/api-routes.constants';
+import { ProductPage, ProductPageQuery } from '../dto/product-page.dto';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { AuthService } from '../../auth/auth.service';
 import { ProductCreatePayload, ProductUpdatePayload } from '../dto/product-request.dto';
@@ -43,6 +44,31 @@ export class ProductsService {
           return this.withMappedData(response, mapProducts(response.data));
         })
       );
+  }
+
+  /**
+   * Retrieves one page of products with an optional name filter and sorting.
+   *
+   * <p>The company scope behaves like {@link getAllProducts}: it only takes
+   * effect for sessions without a company claim, so the parameter is omitted
+   * when absent.</p>
+   *
+   * @param query Page query with filters, sorting and pagination.
+   * @returns Observable with API response containing the requested page.
+   */
+  getProductsPage(query: ProductPageQuery): Observable<ApiResponse<ProductPage>> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/page`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
+          name: query.name,
+          sortBy: query.sortBy,
+          sortDirection: query.sortDirection,
+          page: String(query.page),
+          size: String(query.size)
+        }
+      })
+      .pipe(map((response) => this.withMappedData(response, mapProductPage(response.data))));
   }
 
   /**
@@ -119,12 +145,18 @@ export class ProductsService {
    *
    * @param name Search term.
    * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @param limit Optional maximum number of results, omitted to return every match.
    * @returns Observable with API response containing the matching products.
    */
-  getProductsByName(name: string, companyOid?: string): Observable<ApiResponse<Product[]>> {
+  getProductsByName(name: string, companyOid?: string, limit?: number): Observable<ApiResponse<Product[]>> {
     const encoded = encodeURIComponent(name);
     return this.http
-      .get<ApiResponse<unknown>>(`${this.apiUrl}/name/${encoded}`, this.companyOptions(companyOid))
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/name/${encoded}`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+          limit: limit === undefined ? undefined : String(limit)
+        }
+      })
       .pipe(map((response) => this.withMappedData(response, mapProducts(response.data))));
   }
 

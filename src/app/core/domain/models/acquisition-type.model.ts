@@ -12,6 +12,7 @@ export interface AcquisitionType {
   readonly isActive: boolean;
   readonly isDeleted: boolean;
   readonly affectsInventory?: boolean;
+  readonly companyOid?: string;
   readonly createdDate?: string;
   readonly updatedDate?: string;
 }
@@ -60,6 +61,7 @@ export function createAcquisitionType(raw: unknown): Result<AcquisitionType, rea
     isActive: raw['isActive'] === true,
     isDeleted: raw['isDeleted'] === true,
     affectsInventory: typeof affectsInventory === 'boolean' ? affectsInventory : undefined,
+    companyOid: optionalString(raw['companyOid']),
     createdDate: optionalString(raw['createdDate']),
     updatedDate: optionalString(raw['updatedDate'])
   });

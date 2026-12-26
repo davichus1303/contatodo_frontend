@@ -1,0 +1,16 @@
+<h2 mat-dialog-title>{{ i18nService.translate(titleKey) }}</h2>
+
+<mat-dialog-content>
+  <p>{{ i18nService.translate(messageKey) }}</p>
+  <p class="entity-name"><strong>{{ entityName }}</strong></p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cancel()" [disabled]="isDeleting()">{{ i18nService.translate(cancelKey) }}</button>
+  <button mat-raised-button color="warn" (click)="confirm()" [disabled]="isDeleting()">
+    @if (isDeleting()) {
+      <mat-spinner diameter="20"></mat-spinner>
+    }
+    <span>{{ i18nService.translate(confirmKey) }}</span>
+  </button>
+</mat-dialog-actions>

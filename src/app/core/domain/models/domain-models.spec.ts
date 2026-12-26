@@ -136,6 +136,69 @@ describe('createSale', () => {
       expect(result.value.products[0].unitOfMeasureAbbrev).toBeUndefined();
     }
   });
+
+  it('should keep the valid promotions of a product line', () => {
+    const result = createSale({
+      ...validSale,
+      products: [{
+        ...validProduct,
+        promotions: [{
+          id: 'deal-1',
+          productOid: 'p1',
+          unitOfMeasureOid: 'uom-1',
+          quantity: 2,
+          price: 25,
+          companyOid: 'company-1',
+          isActive: true,
+          isDelete: false
+        }]
+      }]
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.products[0].promotions.length).toBe(1);
+      expect(result.value.products[0].promotions[0].quantity).toBe(2);
+      expect(result.value.products[0].promotions[0].price).toBe(25);
+    }
+  });
+
+  it('should drop invalid promotions without failing the sale', () => {
+    const result = createSale({
+      ...validSale,
+      products: [{
+        ...validProduct,
+        promotions: [
+          { id: 'deal-1' },
+          {
+            id: 'deal-2',
+            productOid: 'p1',
+            unitOfMeasureOid: 'uom-1',
+            quantity: 3,
+            price: 10,
+            companyOid: 'company-1',
+            isActive: true,
+            isDelete: false
+          }
+        ]
+      }]
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.products[0].promotions.length).toBe(1);
+      expect(result.value.products[0].promotions[0].id).toBe('deal-2');
+    }
+  });
+
+  it('should default promotions to an empty list when absent', () => {
+    const result = createSale(validSale);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.products[0].promotions).toEqual([]);
+    }
+  });
 });
 
 describe('createSaleHistorySummary', () => {
@@ -411,6 +474,41 @@ describe('createUser', () => {
     expect(result.ok).toBeFalse();
     if (!result.ok) {
       expect(result.error.map((currentError) => currentError.field)).toContain('company.id');
+    }
+  });
+
+  it('should map the embedded branch reference and branchOid', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      branchOid: 'b1',
+      branch: { oid: 'b1', name: '  Matriz  ' }
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.branchOid).toBe('b1');
+      expect(result.value.branch?.oid).toBe('b1');
+      expect(result.value.branch?.name).toBe('Matriz');
+    }
+  });
+
+  it('should reject an invalid embedded branch', () => {
+    const result = createUser({
+      id: 'u1',
+      userName: 'david',
+      email: 'david@example.com',
+      name: 'David',
+      active: true,
+      branch: { oid: 'b1' }
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('branch');
     }
   });
 });

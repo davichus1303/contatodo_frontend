@@ -1,0 +1,180 @@
+<div class="product-transfer-form-page">
+  <div class="page-header">
+    <h1>{{ i18nService.translate(titleKey) }}</h1>
+    @if (canSelectCompany) {
+      <mat-form-field appearance="outline" class="company-selector">
+        <mat-label>{{ i18nService.translate('PRODUCT_TRANSFERS.SELECT_COMPANY') }}</mat-label>
+        <mat-select [value]="companyOid()" (selectionChange)="onCompanySelected($event.value)">
+          @for (company of companies(); track company.id) {
+            <mat-option [value]="company.id">{{ company.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </div>
+
+  @if (isCompanyRequired()) {
+    <div class="empty-state">
+      <mat-icon>domain</mat-icon>
+      <p>{{ i18nService.translate('PRODUCT_TRANSFERS.SELECT_COMPANY_PROMPT') }}</p>
+    </div>
+  } @else if (isLoadingTransfer()) {
+    <div class="loading-state">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else {
+    @if (hasNoBranches()) {
+      <div class="branches-error">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ i18nService.translate('PRODUCT_TRANSFERS.NO_BRANCHES') }}</span>
+      </div>
+    }
+
+    <div class="route-section">
+      @if (isOriginLocked()) {
+        <div class="branch-badge">
+          <span class="field-label">{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN') }}:</span>
+          <strong>{{ originBranchName() || emptyValue }}</strong>
+        </div>
+      } @else {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN') }}</mat-label>
+          <mat-select [value]="originBranchOid()" (selectionChange)="onOriginSelected($event.value)">
+            @for (branch of branches(); track branch.id) {
+              <mat-option [value]="branch.id">{{ branch.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+
+      <mat-icon class="route-arrow">arrow_forward</mat-icon>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.DESTINATION') }}</mat-label>
+        <mat-select
+          [value]="destinationBranchOid()"
+          (selectionChange)="onDestinationSelected($event.value)"
+          [disabled]="branches().length === 0"
+        >
+          @for (branch of destinationBranches(); track branch.id) {
+            <mat-option [value]="branch.id">{{ branch.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (canAddProducts()) {
+      <div class="add-row">
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            #searchInput
+            matInput
+            [formControl]="searchControl.controls.search"
+            [placeholder]="i18nService.translate('PRODUCT_TRANSFERS.FIELDS.SEARCH_PLACEHOLDER')"
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="quantity-field">
+          <mat-label>{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.QUANTITY') }}</mat-label>
+          <input matInput type="number" min="1" [formControl]="quantityControl" />
+          @if (quantityControl.invalid) {
+            <mat-error>{{ i18nService.translate('PRODUCT_TRANSFERS.QUANTITY_MIN') }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      @if (isSearching()) {
+        <div class="search-spinner">
+          <mat-spinner diameter="24"></mat-spinner>
+        </div>
+      }
+
+      @if (searchResults().length > 0) {
+        <div class="search-results">
+          @for (product of searchResults(); track product.id) {
+            <button mat-stroked-button type="button" (click)="selectSearchResult(product)">
+              <span class="result-name">{{ product.name }}</span>
+              <span class="result-stock">
+                {{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN_STOCK') }}:
+                {{ originBranchStock(product) }}
+              </span>
+            </button>
+          }
+        </div>
+      }
+
+      @if (noSearchResults()) {
+        <p class="no-results">{{ i18nService.translate('PRODUCT_TRANSFERS.NO_SEARCH_RESULTS') }}</p>
+      }
+    }
+
+    @if (lines().length > 0) {
+      <table mat-table [dataSource]="lines()" class="transfer-lines-table">
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.QUANTITY') }}
+          </th>
+          <td mat-cell *matCellDef="let line; let index = index">
+            <input
+              matInput
+              type="number"
+              min="1"
+              class="line-quantity"
+              [value]="line.quantity"
+              (change)="onQuantityChange(index, $any($event.target).valueAsNumber)"
+            />
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="product">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.PRODUCT') }}
+          </th>
+          <td mat-cell *matCellDef="let line">{{ line.product.name }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let line; let index = index">
+            <button
+              mat-icon-button
+              color="warn"
+              type="button"
+              [title]="i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.REMOVE')"
+              (click)="removeLine(index)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    } @else {
+      <div class="empty-lines">
+        {{ i18nService.translate('PRODUCT_TRANSFERS.EMPTY_TRANSFER') }}
+      </div>
+    }
+
+    <div class="actions">
+      <button mat-stroked-button type="button" (click)="onCancel()">
+        {{ i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.CANCEL') }}
+      </button>
+      <button
+        mat-raised-button
+        color="primary"
+        type="button"
+        (click)="onTransfer()"
+        [disabled]="!canSubmit()"
+      >
+        @if (isSaving()) {
+          <mat-spinner diameter="18"></mat-spinner>
+        } @else {
+          {{ i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.TRANSFER') }}
+        }
+      </button>
+    </div>
+  }
+</div>

@@ -16,4 +16,7 @@ export interface UserRequest {
   password: string;
   isActive?: boolean;
   companyOid?: string;
+  branch?: {
+    oid: string;
+  };
 }

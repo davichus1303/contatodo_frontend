@@ -81,6 +81,9 @@
                 <span class="detail-value">{{ getRoleName(user) }}</span>
               </div>
             </div>
+            <div class="branch-badge">
+              {{ i18nService.translate('USERS.FIELDS.BRANCH') }}: {{ getBranchName(user) }}
+            </div>
             <div class="card-actions">
               <button
                 *appPermission="'/users'; action: 'update'"

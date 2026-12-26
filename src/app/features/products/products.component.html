@@ -59,14 +59,21 @@
       <mat-icon>domain</mat-icon>
       <p>{{ i18nService.translate('PRODUCTS.SELECT_COMPANY_PROMPT') }}</p>
     </div>
-  } @else if (visibleProducts().length === 0) {
+  } @else if (totalElements() === 0) {
     <div class="empty-state">
       <mat-icon>inventory_2</mat-icon>
       <p>{{ i18nService.translate('PRODUCTS.EMPTY_STATE') }}</p>
     </div>
   } @else {
+    <mat-paginator
+      [length]="totalElements()"
+      [pageSize]="pageSize()"
+      [pageIndex]="pageIndex()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPage($event)"
+    ></mat-paginator>
     <div class="products-grid">
-      @for (product of visibleProducts(); track product.id) {
+      @for (product of products(); track product.id) {
         <mat-card class="product-card">
           <div class="product-image">
             @if (product.urlPhoto) {
@@ -84,6 +91,9 @@
                 <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.PACK_SIZE') }}</strong> {{ product.packSize }}</span>
               }
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.CODE') }}</strong> {{ product.code }}</span>
+              @if (product.barcode) {
+                <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.BARCODE') }}</strong> {{ product.barcode }}</span>
+              }
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.REAL_COST') }}</strong> {{ product.realCost }}</span>
               <span><strong>{{ i18nService.translate('PRODUCTS.CARDS.UNIT_PUBLIC_COST') }}</strong> {{ product.unitPublicCost }}</span>
             </div>
@@ -93,6 +103,18 @@
                   <span class="unit-chip">{{ name }}</span>
                 }
               </div>
+            }
+            @if (getProductBranches(product); as productBranches) {
+              @if (productBranches.length > 0) {
+                <div class="product-branches" [attr.aria-label]="i18nService.translate('PRODUCTS.CARDS.BRANCHES')">
+                  <span class="branches-label">{{ i18nService.translate('PRODUCTS.CARDS.BRANCHES') }}</span>
+                  @for (branch of productBranches; track branch.branchOid) {
+                    <span class="branch-chip">
+                      {{ branch.branchName || branch.branchOid }}: {{ branch.quantity }}
+                    </span>
+                  }
+                </div>
+              }
             }
           </mat-card-content>
           <mat-card-actions align="end">

@@ -4,6 +4,7 @@ import { SalesService } from './sales.service';
 import { HTTP_PORT } from '../ports/http.port';
 import { Sale, SaleHistorySummary } from '../../domain/models/sale.model';
 import { CreateSaleRequest } from '../dto/create-sale-request.dto';
+import { SalePage } from '../dto/sale-page.dto';
 import { SALES_URL } from '../../config/api-routes.constants';
 
 describe('SalesService', () => {
@@ -114,6 +115,71 @@ describe('SalesService', () => {
         params: jasmine.objectContaining({ companyOid: 'company-2' })
       })
     );
+  });
+
+  it('should fetch a sales history cursor page with the filter, sort and navigation params', () => {
+    const rawPage = {
+      content: [rawSale],
+      size: 5,
+      hasNext: true,
+      hasPrevious: false,
+      nextCursor: 'cursor-next',
+      previousCursor: null
+    };
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: rawPage }));
+
+    let page: SalePage | undefined;
+    service
+      .getSalesHistoryPage({
+        companyOid: 'company-2',
+        startDate: new Date('2026-08-01T00:00:00'),
+        endDate: new Date('2026-08-31T23:59:59'),
+        productName: 'ceviche',
+        sortBy: 'total',
+        sortDirection: 'desc',
+        cursor: 'cursor-boundary',
+        direction: 'next',
+        size: 5
+      })
+      .subscribe((response) => (page = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/date-range/page`,
+      jasmine.objectContaining({
+        params: {
+          startDate: '2026-08-01',
+          endDate: '2026-08-31',
+          companyOid: 'company-2',
+          productName: 'ceviche',
+          sortBy: 'total',
+          sortDirection: 'desc',
+          cursor: 'cursor-boundary',
+          direction: 'next',
+          size: '5'
+        }
+      })
+    );
+    expect(page?.content[0].id).toBe('s1');
+    expect(page?.hasNext).toBeTrue();
+    expect(page?.nextCursor).toBe('cursor-next');
+  });
+
+  it('should emit through the error channel when a sales page violates the contract', () => {
+    httpMock.get.and.returnValue(
+      of({ status: 200, message: 'OK', data: { content: [rawSale], size: 'nope' } })
+    );
+
+    let errored = false;
+    service
+      .getSalesHistoryPage({
+        startDate: new Date('2026-08-01T00:00:00'),
+        endDate: new Date('2026-08-31T23:59:59'),
+        direction: 'next',
+        size: 10
+      })
+      .subscribe({ error: () => (errored = true) });
+
+    expect(errored).toBeTrue();
   });
 
   it('should fetch the history summary for the date range and map it', () => {

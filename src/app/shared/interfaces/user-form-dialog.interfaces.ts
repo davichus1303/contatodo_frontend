@@ -20,6 +20,10 @@ export interface UserFormDialogLabels {
   rolePlaceholder: string;
   companyLabel: string;
   companyPlaceholder: string;
+  branchLabel: string;
+  branchPlaceholder: string;
+  branchRequired: string;
+  branchesError: string;
   passwordLabel: string;
   passwordPlaceholder: string;
   passwordEditPlaceholder: string;

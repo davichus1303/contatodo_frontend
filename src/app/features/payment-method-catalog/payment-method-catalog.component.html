@@ -1,0 +1,87 @@
+<div class="payment-method-catalog-page">
+  <div class="page-header">
+    <div>
+      <h1>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.TITLE') }}</h1>
+      @if (canSelectCompany) {
+        <mat-form-field appearance="outline" class="company-selector">
+          <mat-label>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.SELECT_COMPANY') }}</mat-label>
+          <mat-select [value]="companyOid()" (selectionChange)="onCompanySelected($event.value)">
+            @for (company of companies(); track company.id) {
+              <mat-option [value]="company.id">{{ company.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <p>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.SUBTITLE') }}</p>
+      }
+    </div>
+    <div class="actions">
+      <button *appPermission="'/payment-method-catalog'; action: 'create'" mat-raised-button color="primary" (click)="openCreateDialog()" [disabled]="isCreateDisabled()">
+        <mat-icon>add</mat-icon>
+        <span>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.NEW_BUTTON') }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.SEARCH.LABEL') }}</mat-label>
+      <input matInput [formControl]="searchControl" [placeholder]="i18nService.translate('PAYMENT_METHOD_CATALOG.SEARCH.PLACEHOLDER')" />
+      <mat-icon matPrefix>search</mat-icon>
+    </mat-form-field>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (filteredPaymentMethods().length === 0) {
+    <div class="empty-state">
+      <mat-icon>payments</mat-icon>
+      <p>{{ i18nService.translate('PAYMENT_METHOD_CATALOG.EMPTY_STATE') }}</p>
+    </div>
+  } @else {
+    <div class="payment-methods-grid">
+      @for (paymentMethod of filteredPaymentMethods(); track paymentMethod.id) {
+        <mat-card class="payment-method-card">
+          <mat-card-content>
+            <div class="card-header">
+              <h3>{{ paymentMethod.name }}</h3>
+              <div class="badges">
+                @if (paymentMethod.isDefault) {
+                  <span class="status-badge default">{{ i18nService.translate('PAYMENT_METHOD_CATALOG.STATUS.DEFAULT') }}</span>
+                }
+                <span [class]="getStatusBadgeClass(paymentMethod.isActive)" class="status-badge">
+                  {{ paymentMethod.isActive ? i18nService.translate('PAYMENT_METHOD_CATALOG.STATUS.ACTIVE') : i18nService.translate('PAYMENT_METHOD_CATALOG.STATUS.INACTIVE') }}
+                </span>
+              </div>
+            </div>
+            <div class="details">
+              <div class="detail">
+                <mat-icon>description</mat-icon>
+                <span>{{ paymentMethod.description || i18nService.translate('PAYMENT_METHOD_CATALOG.NOT_AVAILABLE') }}</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button *appPermission="'/payment-method-catalog'; action: 'update'" mat-icon-button color="primary" [title]="i18nService.translate('PAYMENT_METHOD_CATALOG.ACTIONS.EDIT')" (click)="openEditDialog(paymentMethod)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button *appPermission="'/payment-method-catalog'; action: 'delete'" mat-icon-button color="warn" [title]="i18nService.translate('PAYMENT_METHOD_CATALOG.ACTIONS.DELETE')" (click)="openDeleteDialog(paymentMethod)">
+                <mat-icon>delete</mat-icon>
+              </button>
+              <div class="toggle-action">
+                <span class="toggle-label">{{ i18nService.translate('PAYMENT_METHOD_CATALOG.FIELDS.ACTIVE') }}</span>
+                <mat-slide-toggle
+                  [checked]="paymentMethod.isActive"
+                  [disabled]="isUpdating(paymentMethod.id)"
+                  (change)="onStatusToggle(paymentMethod, $event)"
+                  [matTooltip]="i18nService.translate('PAYMENT_METHOD_CATALOG.ACTIONS.TOGGLE_STATUS')"
+                ></mat-slide-toggle>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  }
+</div>

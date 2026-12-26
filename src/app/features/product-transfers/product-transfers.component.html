@@ -1,0 +1,179 @@
+<div class="product-transfers-page">
+  <div class="page-header">
+    <div>
+      <h1>{{ i18nService.translate('PRODUCT_TRANSFERS.TITLE') }}</h1>
+      @if (canSelectCompany) {
+        <mat-form-field appearance="outline" class="company-selector">
+          <mat-label>{{ i18nService.translate('PRODUCT_TRANSFERS.SELECT_COMPANY') }}</mat-label>
+          <mat-select [value]="companyOid()" (selectionChange)="onCompanySelected($event.value)">
+            @for (company of companies(); track company.id) {
+              <mat-option [value]="company.id">{{ company.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <p>{{ i18nService.translate('PRODUCT_TRANSFERS.SUBTITLE') }}</p>
+      }
+    </div>
+    <div class="actions">
+      <button
+        mat-raised-button
+        color="primary"
+        type="button"
+        (click)="goToNewTransfer()"
+        [disabled]="isCompanyRequired()"
+        *appPermission="moduleRoute; action: 'create'"
+      >
+        <mat-icon>add</mat-icon>
+        <span>{{ i18nService.translate('PRODUCT_TRANSFERS.NEW_TRANSFER') }}</span>
+      </button>
+    </div>
+  </div>
+
+  @if (isCompanyRequired()) {
+    <div class="empty-state">
+      <mat-icon>domain</mat-icon>
+      <p>{{ i18nService.translate('PRODUCT_TRANSFERS.SELECT_COMPANY_PROMPT') }}</p>
+    </div>
+  } @else {
+    <div class="date-filters">
+      <form [formGroup]="dateRangeForm">
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix>calendar_today</mat-icon>
+          <input
+            matInput
+            [matDatepicker]="startDatePicker"
+            formControlName="startDate"
+            [placeholder]="i18nService.translate('PRODUCT_TRANSFERS.START_DATE')"
+          />
+          <mat-datepicker-toggle matSuffix [for]="startDatePicker"></mat-datepicker-toggle>
+          <mat-datepicker #startDatePicker></mat-datepicker>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix>event</mat-icon>
+          <input
+            matInput
+            [matDatepicker]="endDatePicker"
+            formControlName="endDate"
+            [placeholder]="i18nService.translate('PRODUCT_TRANSFERS.END_DATE')"
+          />
+          <mat-datepicker-toggle matSuffix [for]="endDatePicker"></mat-datepicker-toggle>
+          <mat-datepicker #endDatePicker></mat-datepicker>
+        </mat-form-field>
+      </form>
+
+      <button
+        mat-raised-button
+        color="primary"
+        type="button"
+        class="search-btn"
+        (click)="onSearch()"
+        [disabled]="isLoading() || dateRangeForm.invalid"
+      >
+        <mat-icon>search</mat-icon>
+        <span>{{ i18nService.translate('PRODUCT_TRANSFERS.SEARCH') }}</span>
+      </button>
+    </div>
+
+    @if (!isLoading() && transfers().length > 0) {
+      <div class="pagination-bar">
+        <mat-form-field appearance="outline" class="page-size-field">
+          <mat-label>{{ i18nService.translate('GENERAL.ITEMS_PER_PAGE_GENERIC') }}</mat-label>
+          <mat-select [value]="pageSize()" (selectionChange)="onPageSizeChange($event.value)">
+            @for (size of pageSizeOptions; track size) {
+              <mat-option [value]="size">{{ size }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <div class="pagination-actions">
+          <button mat-stroked-button type="button" [disabled]="!hasPrevious()" (click)="goToPreviousPage()">
+            <mat-icon>chevron_left</mat-icon>
+            <span>{{ i18nService.translate('GENERAL.PREVIOUS_PAGE') }}</span>
+          </button>
+          <button mat-stroked-button type="button" [disabled]="!hasNext()" (click)="goToNextPage()">
+            <span>{{ i18nService.translate('GENERAL.NEXT_PAGE') }}</span>
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="loading-state">
+        <mat-spinner diameter="40"></mat-spinner>
+      </div>
+    } @else if (transfers().length === 0) {
+      <div class="empty-state">
+        <mat-icon>swap_horiz</mat-icon>
+        <p>{{ i18nService.translate('PRODUCT_TRANSFERS.NO_TRANSFERS_FOUND') }}</p>
+      </div>
+    } @else {
+      <div class="transfers-grid">
+        @for (transfer of transfers(); track transfer.id) {
+          <mat-card class="transfer-card">
+            <mat-card-content>
+              <div class="route">
+                <div class="route-branch">
+                  <span class="label">{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.ORIGIN') }}</span>
+                  <strong>{{ originBranchName(transfer) }}</strong>
+                </div>
+                <mat-icon class="route-arrow">arrow_forward</mat-icon>
+                <div class="route-branch">
+                  <span class="label">{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.DESTINATION') }}</span>
+                  <strong>{{ destinationBranchName(transfer) }}</strong>
+                </div>
+              </div>
+
+              <span class="products-label">{{ i18nService.translate('PRODUCT_TRANSFERS.FIELDS.PRODUCTS') }}</span>
+              <div class="product-lines">
+                @for (line of previewProducts(transfer); track line.productOid) {
+                  <div class="product-line">
+                    <span class="product-name">{{ line.productName }}</span>
+                    <span class="product-quantity">{{ line.quantity }}</span>
+                  </div>
+                }
+                @if (blurredProduct(transfer); as extraProduct) {
+                  <div class="product-line blurred" [title]="i18nService.translate('PRODUCT_TRANSFERS.MORE_PRODUCTS')">
+                    <span class="product-name">{{ extraProduct.productName }}</span>
+                    <span class="product-quantity">{{ extraProduct.quantity }}</span>
+                  </div>
+                  <span class="more-products">
+                    +{{ transfer.products.length - maxVisibleProducts }}
+                    {{ i18nService.translate('PRODUCT_TRANSFERS.MORE_PRODUCTS') }}
+                  </span>
+                }
+              </div>
+            </mat-card-content>
+            <mat-card-actions class="card-actions">
+              <button
+                mat-icon-button
+                color="primary"
+                type="button"
+                [title]="i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.EDIT')"
+                (click)="openEdit(transfer)"
+                *appPermission="moduleRoute; action: 'update'"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                color="warn"
+                type="button"
+                [title]="i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.DELETE')"
+                (click)="confirmDelete(transfer)"
+                *appPermission="moduleRoute; action: 'delete'"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+              <button mat-stroked-button color="primary" type="button" (click)="openDetails(transfer)">
+                <mat-icon>visibility</mat-icon>
+                {{ i18nService.translate('PRODUCT_TRANSFERS.ACTIONS.DETAILS') }}
+              </button>
+            </mat-card-actions>
+          </mat-card>
+        }
+      </div>
+    }
+  }
+</div>

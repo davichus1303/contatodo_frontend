@@ -68,7 +68,18 @@
     "keepSale": "Continuar venta",
     "clearSale": "Sí, cancelar",
     "errorLoadingUnits": "Error cargando las unidades de medida",
-    "offerText": "Oferta: El producto “{{name}}” tiene oferta “{{quantity}}” x “{{price}}”$ y a partir de “{{from}}” {{unit}} el precio baja a “{{unitPrice}}”$ por producto"
+    "selectBranch": "Selecciona una sucursal",
+    "branch": "Sucursal",
+    "errorLoadingBranches": "Error cargando las sucursales",
+    "offerText": "{{name}}: {{tiers}}",
+    "offerTier": "desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)",
+    "promotionText": "{{quantity}} × ${{price}} (${{unitPrice}}/u.)",
+    "paymentMethodsTitle": "Métodos de pago",
+    "paymentMethodsEmpty": "No hay métodos de pago disponibles",
+    "paymentAmount": "Cantidad",
+    "paymentAmountMismatch": "La suma de las cantidades asignadas a los métodos de pago debe igualar el total de la venta",
+    "errorLoadingPaymentMethods": "Error cargando los métodos de pago",
+    "paymentSum": "Suma asignada"
   },
   "toolbar": {
     "logout": "Cerrar sesión"
@@ -104,7 +115,15 @@
     "NOT_AVAILABLE": "N/A"
   },
   "GENERAL": {
-    "CLOSE": "Cerrar"
+    "CLOSE": "Cerrar",
+    "ITEMS_PER_PAGE": "Productos por página",
+    "ITEMS_PER_PAGE_GENERIC": "Elementos por página",
+    "FIRST_PAGE": "Primera página",
+    "PREVIOUS_PAGE": "Página anterior",
+    "NEXT_PAGE": "Página siguiente",
+    "LAST_PAGE": "Última página",
+    "PAGE_RANGE": "{{start}} – {{end}} de {{total}}",
+    "PAGE_RANGE_EMPTY": "0 de 0"
   },
   "AUTH": {
     "MESSAGES": {
@@ -188,9 +207,11 @@
       "STOCK": "Stock",
       "PACK_SIZE": "Unidades por paquete",
       "CODE": "Código",
+      "BARCODE": "Código de barras",
       "REAL_COST": "Costo real",
       "UNIT_PUBLIC_COST": "Precio público",
-      "UNITS": "Unidades de medida"
+      "UNITS": "Unidades de medida",
+      "BRANCHES": "Sucursales con existencia"
     },
     "MODAL": {
       "CREATE_TITLE": "Crear nuevo producto",
@@ -199,6 +220,7 @@
     "FORM": {
       "NAME": "Nombre",
       "DESCRIPTION": "Descripción",
+      "BARCODE": "Código de barras",
       "STOCK": "Stock",
       "REAL_COST": "Costo real",
       "UNIT_REAL_COST": "Costo unitario",
@@ -207,6 +229,7 @@
       "PACK_SIZE": "Unidades base por paquete",
       "PACK_SIZE_HINT": "Cantidad de unidades base que contiene un paquete",
       "PACK_SIZE_INVALID": "El tamaño del paquete debe ser un entero mayor que cero",
+      "STOCK_BRANCH_HINT": "El stock se calcula como la suma de las cantidades por sucursal",
       "ACTIVE": "Activo",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
@@ -223,6 +246,7 @@
       "UPDATED": "Producto actualizado correctamente",
       "ERROR_LOADING_PRODUCTS": "Error cargando productos",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "ERROR_CREATING_PRODUCT": "Error creando producto",
       "ERROR_UPDATING_PRODUCT": "Error actualizando producto"
     }
@@ -277,8 +301,10 @@
       "SUPPLIER": "Proveedor (opcional)",
       "INVOICE_NUMBER": "Número de Factura (opcional)",
       "OBSERVATIONS": "Observaciones",
+      "BRANCH_SUM_HINT": "La cantidad se calcula como la suma de las cantidades por sucursal",
       "CANCEL": "Cancelar",
-      "SAVE": "Guardar Adquisición"
+      "SAVE": "Guardar Adquisición",
+      "BARCODE": "Código de barras"
     },
     "CONFIRMATION": {
       "TITLE": "Confirmar Adquisición",
@@ -288,6 +314,7 @@
       "ERROR_LOADING_ACQUISITIONS": "Error cargando adquisiciones",
       "ERROR_LOADING_PRODUCTS": "Error cargando productos",
       "ERROR_LOADING_UNITS": "Error cargando unidades de medida",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
       "ACQUISITION_REGISTERED_SUCCESSFULLY": "Adquisición registrada exitosamente",
       "ERROR_REGISTERING_ACQUISITION": "Error registrando adquisición"
@@ -296,6 +323,7 @@
   "ACQUISITION_TYPE_CATALOG": {
     "TITLE": "Catálogo de Tipos de Adquisición",
     "SUBTITLE": "Gestiona tus tipos de adquisición",
+    "SELECT_COMPANY": "Selecciona una compañía",
     "NEW_BUTTON": "Nuevo Tipo de Adquisición",
     "SEARCH": {
       "LABEL": "Buscar",
@@ -319,6 +347,11 @@
       "EDIT": "Editar",
       "DELETE": "Eliminar",
       "TOGGLE_STATUS": "Activar/Desactivar"
+    },
+    "INVENTORY_IMPACT": {
+      "LABEL": "Afecta el inventario",
+      "YES": "Sí",
+      "NO": "No"
     },
     "MODAL": {
       "CREATE_TITLE": "Nuevo Tipo de Adquisición",
@@ -358,7 +391,8 @@
       "CONFIRM": "Aceptar",
       "CANCEL": "Cancelar",
       "UPDATE_SUCCESS": "Tipo de adquisición actualizado exitosamente",
-      "UPDATE_ERROR": "Error actualizando tipo de adquisición"
+      "UPDATE_ERROR": "Error actualizando tipo de adquisición",
+      "ERROR_LOADING_COMPANIES": "Error cargando compañías"
     }
   },
   "COMPANY_CATALOG": {
@@ -430,6 +464,7 @@
   "ROLES": {
     "TITLE": "Roles",
     "SUBTITLE": "Gestiona los roles del sistema",
+    "SELECT_COMPANY": "Selecciona una compañía",
     "NEW_ROLE": "Nuevo Rol",
     "SEARCH": {
       "LABEL": "Buscar",
@@ -485,7 +520,8 @@
       "UPDATE_SUCCESS": "Rol actualizado exitosamente",
       "UPDATE_ERROR": "Error actualizando el rol",
       "DELETE_SUCCESS": "Rol eliminado exitosamente",
-      "DELETE_ERROR": "Error eliminando el rol"
+      "DELETE_ERROR": "Error eliminando el rol",
+      "ERROR_LOADING_COMPANIES": "Error cargando compañías"
     }
   },
   "USERS": {
@@ -501,11 +537,13 @@
     "EMPTY_STATE": "No se encontraron usuarios",
     "NO_ROLE": "Sin rol",
     "NO_PHONE": "Sin teléfono",
+    "NO_BRANCH": "Sin sucursal",
     "FIELDS": {
       "EMAIL": "Correo",
       "USERNAME": "Usuario",
       "PHONE": "Teléfono",
-      "ROLE": "Rol"
+      "ROLE": "Rol",
+      "BRANCH": "Sucursal"
     },
     "STATUS": {
       "ACTIVE": "Activo",
@@ -553,11 +591,15 @@
       "CANCEL": "Cancelar",
       "SAVE": "Guardar",
       "COMPANY_LABEL": "Compañía",
-      "COMPANY_PLACEHOLDER": "Selecciona una compañía"
+      "COMPANY_PLACEHOLDER": "Selecciona una compañía",
+      "BRANCH_LABEL": "Sucursal",
+      "BRANCH_PLACEHOLDER": "Selecciona una sucursal",
+      "BRANCH_REQUIRED": "Selecciona una sucursal"
     },
     "MESSAGES": {
       "ERROR_LOADING": "Error cargando usuarios",
       "ERROR_LOADING_COMPANIES": "Error cargando las compañías",
+      "ERROR_LOADING_BRANCHES": "Error cargando las sucursales",
       "UPDATE_SUCCESS": "Usuario actualizado exitosamente",
       "UPDATE_ERROR": "Error actualizando el usuario",
       "CREATED": "Usuario creado exitosamente",
@@ -589,7 +631,8 @@
       "DIVISIBLE": "Divisible",
       "NOT_DIVISIBLE": "No divisible",
       "PACK": "Paquete",
-      "BASE_UNIT": "Unidad base"
+      "BASE_UNIT": "Unidad base",
+      "DEFAULT": "Por defecto"
     },
     "EMPTY": "No hay unidades de medida registradas",
     "EMPTY_STATE": "No hay unidades de medida registradas",
@@ -618,6 +661,7 @@
       "ABREV_REQUIRED": "La abreviatura es requerida",
       "DIVISIBLE": "Permite venta por fracciones",
       "IS_PACK": "Es paquete o presentación",
+      "IS_DEFAULT": "Unidad predeterminada",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
       "SAVE": "Guardar"
@@ -650,6 +694,158 @@
     "CONFIRM_DEACTIVATE_TITLE": "Desactivar unidad de medida",
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la unidad de medida seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la unidad de medida seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
+  "BRANCH_ASSIGNMENT": {
+    "TITLE": "Sucursales",
+    "SELECT_BRANCH": "Selecciona una sucursal",
+    "QUANTITY": "Cantidad",
+    "ADD": "Agregar",
+    "REMOVE": "Quitar sucursal",
+    "TABLE_NAME": "Sucursal",
+    "TABLE_QUANTITY": "Cantidad"
+  },
+  "BRANCH_CATALOG": {
+    "TITLE": "Sucursales",
+    "SUBTITLE": "Administración de sucursales",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "NEW_BUTTON": "Nueva sucursal",
+    "SEARCH": {
+      "LABEL": "Buscar",
+      "PLACEHOLDER": "Buscar por nombre, ubicación o teléfono"
+    },
+    "EMPTY_STATE": "No hay sucursales registradas",
+    "NOT_AVAILABLE": "No registrado",
+    "STATUS": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "TOGGLE_STATUS": "Cambiar estado",
+      "ACTIVATE": "Activar",
+      "DEACTIVATE": "Desactivar",
+      "CANCEL": "Cancelar"
+    },
+    "DIALOG": {
+      "CREATE_TITLE": "Nueva sucursal",
+      "EDIT_TITLE": "Editar sucursal",
+      "NAME": "Nombre",
+      "NAME_PLACEHOLDER": "Ej. Sucursal Norte",
+      "NAME_REQUIRED": "El nombre es requerido",
+      "UBICATION": "Ubicación",
+      "UBICATION_PLACEHOLDER": "Ej. Av. Principal 123",
+      "PHONE": "Teléfono",
+      "PHONE_PLACEHOLDER": "Ej. 987654321",
+      "CANCEL": "Cancelar",
+      "CREATE": "Crear",
+      "SAVE": "Guardar"
+    },
+    "DELETE_DIALOG": {
+      "TITLE": "Eliminar sucursal",
+      "MESSAGE": "¿Está seguro que desea eliminar esta sucursal?",
+      "CANCEL": "Cancelar",
+      "DELETE": "Eliminar"
+    },
+    "CONFIRMATION": {
+      "TITLE": "Confirmar cambios",
+      "MESSAGE": "¿Está seguro que desea guardar los cambios?",
+      "CANCEL": "Cancelar",
+      "CONFIRM": "Confirmar"
+    },
+    "MESSAGES": {
+      "CREATED": "Sucursal creada correctamente",
+      "UPDATED": "Sucursal actualizada correctamente",
+      "DELETED": "Sucursal eliminada correctamente",
+      "STATUS_UPDATED": "Estado actualizado correctamente",
+      "ERROR_LOADING": "Error al cargar sucursales",
+      "ERROR_LOADING_COMPANIES": "Error al cargar compañías",
+      "ERROR_CREATING": "Error al crear la sucursal",
+      "ERROR_UPDATING": "Error al actualizar la sucursal",
+      "ERROR_DELETING": "Error al eliminar la sucursal",
+      "ERROR_DELETING_WITH_STOCK": "No se puede eliminar la sucursal porque existen productos asociados",
+      "ERROR_UPDATING_STATUS": "Error al actualizar el estado"
+    },
+    "CONFIRM_ACTIVATE_TITLE": "Activar sucursal",
+    "CONFIRM_DEACTIVATE_TITLE": "Desactivar sucursal",
+    "CONFIRM_ACTIVATE_MESSAGE": "Se activará la sucursal seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la sucursal seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
+  "PAYMENT_METHOD_CATALOG": {
+    "TITLE": "Métodos de pago",
+    "SUBTITLE": "Administración de métodos de pago",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "NEW_BUTTON": "Nuevo método de pago",
+    "SEARCH": {
+      "LABEL": "Buscar",
+      "PLACEHOLDER": "Buscar por nombre o descripción"
+    },
+    "EMPTY_STATE": "No hay métodos de pago registrados",
+    "NOT_AVAILABLE": "No registrado",
+    "STATUS": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo",
+      "DEFAULT": "Por defecto"
+    },
+    "FIELDS": {
+      "DEFAULT": "Predeterminado",
+      "ACTIVE": "Activo"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "TOGGLE_STATUS": "Cambiar estado",
+      "ACTIVATE": "Activar",
+      "DEACTIVATE": "Desactivar",
+      "SET_DEFAULT": "Marcar como predeterminado",
+      "CANCEL": "Cancelar"
+    },
+    "DIALOG": {
+      "CREATE_TITLE": "Nuevo método de pago",
+      "EDIT_TITLE": "Editar método de pago",
+      "NAME": "Nombre",
+      "NAME_PLACEHOLDER": "Ej. Efectivo",
+      "NAME_REQUIRED": "El nombre es requerido",
+      "DESCRIPTION": "Descripción",
+      "DESCRIPTION_PLACEHOLDER": "Ej. Pago en efectivo",
+      "IS_DEFAULT": "Método predeterminado",
+      "CANCEL": "Cancelar",
+      "CREATE": "Crear",
+      "SAVE": "Guardar"
+    },
+    "DELETE_DIALOG": {
+      "TITLE": "Eliminar método de pago",
+      "MESSAGE": "¿Está seguro que desea eliminar este método de pago?",
+      "CANCEL": "Cancelar",
+      "DELETE": "Eliminar"
+    },
+    "CONFIRMATION": {
+      "TITLE": "Confirmar cambios",
+      "MESSAGE": "¿Está seguro que desea guardar los cambios?",
+      "CANCEL": "Cancelar",
+      "CONFIRM": "Confirmar"
+    },
+    "MESSAGES": {
+      "CREATED": "Método de pago creado correctamente",
+      "UPDATED": "Método de pago actualizado correctamente",
+      "DELETED": "Método de pago eliminado correctamente",
+      "STATUS_UPDATED": "Estado actualizado correctamente",
+      "DEFAULT_UPDATED": "Método predeterminado actualizado correctamente",
+      "ERROR_LOADING": "Error al cargar métodos de pago",
+      "ERROR_LOADING_COMPANIES": "Error al cargar compañías",
+      "ERROR_CREATING": "Error al crear el método de pago",
+      "ERROR_UPDATING": "Error al actualizar el método de pago",
+      "ERROR_DELETING": "Error al eliminar el método de pago",
+      "ERROR_DELETING_DEFAULT": "No se puede eliminar el metodo porque es el metodo por defecto.",
+      "ERROR_UPDATING_STATUS": "Error al actualizar el estado",
+      "ERROR_UPDATING_DEFAULT": "Error al actualizar el método predeterminado"
+    },
+    "CONFIRM_ACTIVATE_TITLE": "Activar método de pago",
+    "CONFIRM_DEACTIVATE_TITLE": "Desactivar método de pago",
+    "CONFIRM_ACTIVATE_MESSAGE": "Se activará el método de pago seleccionado y podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará el método de pago seleccionado y no podrá usarse en el sistema. ¿Deseas continuar?",
+    "CONFIRM_SET_DEFAULT_TITLE": "Establecer método predeterminado",
+    "CONFIRM_SET_DEFAULT_MESSAGE": "Se marcará este método de pago como predeterminado para la compañía. ¿Deseas continuar?"
   },
   "DEALS_CATALOG": {
     "TITLE": "Ofertas",
@@ -722,5 +918,76 @@
     "CONFIRM_DEACTIVATE_TITLE": "Desactivar oferta",
     "CONFIRM_ACTIVATE_MESSAGE": "Se activará la oferta seleccionada y podrá usarse en el sistema. ¿Deseas continuar?",
     "CONFIRM_DEACTIVATE_MESSAGE": "Se desactivará la oferta seleccionada y no podrá usarse en el sistema. ¿Deseas continuar?"
+  },
+  "PRODUCT_TRANSFERS": {
+    "TITLE": "Transferencias de productos",
+    "SUBTITLE": "Transfiere productos entre sucursales de la compañía",
+    "SELECT_COMPANY": "Seleccionar compañía",
+    "SELECT_COMPANY_PROMPT": "Selecciona una compañía para ver sus transferencias",
+    "START_DATE": "Fecha de inicio",
+    "END_DATE": "Fecha de fin",
+    "SEARCH": "Buscar",
+    "NEW_TRANSFER": "Nueva transferencia",
+    "NO_TRANSFERS_FOUND": "No se encontraron transferencias",
+    "MORE_PRODUCTS": "productos más",
+    "CREATED": "Transferencia creada correctamente",
+    "UPDATED": "Transferencia actualizada correctamente",
+    "DELETED": "Transferencia eliminada correctamente",
+    "QUANTITY_MIN": "La cantidad debe ser al menos 1",
+    "NO_SEARCH_RESULTS": "No se encontraron productos con ese criterio",
+    "EMPTY_TRANSFER": "Aún no has agregado productos a la transferencia",
+    "NO_BRANCHES": "La compañia no tiene sucursales",
+    "FIELDS": {
+      "ORIGIN": "Origen",
+      "DESTINATION": "Destino",
+      "PRODUCTS": "Productos",
+      "PRODUCT": "Producto",
+      "QUANTITY": "Cantidad",
+      "ORIGIN_STOCK": "Stock en origen",
+      "UNIT": "Unidad de medida",
+      "DATE": "Fecha",
+      "SEARCH_PLACEHOLDER": "Buscar por código de barras o nombre"
+    },
+    "ACTIONS": {
+      "EDIT": "Editar",
+      "DELETE": "Eliminar",
+      "DETAILS": "Detalles",
+      "CLOSE": "Cerrar",
+      "CANCEL": "Cancelar",
+      "TRANSFER": "Transferir",
+      "REMOVE": "Quitar producto"
+    },
+    "CREATE": {
+      "TITLE": "Nueva transferencia"
+    },
+    "EDIT": {
+      "TITLE": "Editar transferencia"
+    },
+    "DETAILS": {
+      "TITLE": "Detalle de transferencia"
+    },
+    "CONFIRM": {
+      "TITLE": "Confirmar transferencia",
+      "MESSAGE": "Se va a transferir los productos agregados a la sucursal: {{branch}}. ¿Desea continuar?"
+    },
+    "CANCEL": {
+      "TITLE": "Cancelar transferencia",
+      "MESSAGE": "¿Seguro que deseas cancelar? Se perderán los productos agregados.",
+      "KEEP": "Continuar",
+      "DISCARD": "Sí, cancelar"
+    },
+    "DELETE": {
+      "TITLE": "Eliminar transferencia",
+      "MESSAGE": "¿Está seguro que desea eliminar la transferencia {{id}}? Se revertirá el stock transferido."
+    },
+    "ERROR_LOADING_COMPANIES": "Error al cargar las compañías",
+    "ERROR_LOADING_BRANCHES": "Error al cargar las sucursales",
+    "ERROR_LOADING_TRANSFERS": "Error al cargar las transferencias",
+    "ERROR_LOADING_PRODUCTS": "Error al cargar los productos",
+    "ERROR_LOADING_UNITS": "Error al cargar las unidades de medida",
+    "ERROR_LOADING_TRANSFER": "Error al cargar la transferencia",
+    "ERROR_CREATING": "Error al crear la transferencia",
+    "ERROR_UPDATING": "Error al actualizar la transferencia",
+    "ERROR_DELETING": "Error al eliminar la transferencia"
   }
 }

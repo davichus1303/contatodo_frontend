@@ -182,6 +182,16 @@ export class UsersComponent {
   }
 
   /**
+   * Resolves the branch name shown on a user card.
+   *
+   * @param user User whose branch must be displayed.
+   * @returns The branch name, or the localized placeholder when it has no branch.
+   */
+  getBranchName(user: User): string {
+    return displayOrFallback(user.branch?.name, this.i18nService.translate('USERS.NO_BRANCH'));
+  }
+
+  /**
    * Loads the users catalog from the backend.
    *
    * A root session sends the selected company so the backend can scope the
@@ -265,6 +275,10 @@ export class UsersComponent {
       rolePlaceholder: this.i18nService.translate('USERS.MODAL.ROLE_PLACEHOLDER'),
       companyLabel: this.i18nService.translate('USERS.MODAL.COMPANY_LABEL'),
       companyPlaceholder: this.i18nService.translate('USERS.MODAL.COMPANY_PLACEHOLDER'),
+      branchLabel: this.i18nService.translate('USERS.MODAL.BRANCH_LABEL'),
+      branchPlaceholder: this.i18nService.translate('USERS.MODAL.BRANCH_PLACEHOLDER'),
+      branchRequired: this.i18nService.translate('USERS.MODAL.BRANCH_REQUIRED'),
+      branchesError: this.i18nService.translate('USERS.MESSAGES.ERROR_LOADING_BRANCHES'),
       passwordLabel: this.i18nService.translate('USERS.MODAL.PASSWORD_LABEL'),
       passwordPlaceholder: this.i18nService.translate('USERS.MODAL.PASSWORD_PLACEHOLDER'),
       passwordEditPlaceholder: this.i18nService.translate('USERS.MODAL.PASSWORD_EDIT_PLACEHOLDER'),

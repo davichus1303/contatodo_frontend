@@ -97,6 +97,74 @@ describe('AcquisitionsService', () => {
     expect(errored).toBeTrue();
   });
 
+  it('should fetch one cursor page of acquisitions with the range, company and navigation', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: {
+          content: [rawAcquisition],
+          size: 5,
+          hasNext: true,
+          hasPrevious: false,
+          nextCursor: 'cursor-next',
+          previousCursor: null
+        }
+      })
+    );
+    const startDate = new Date('2026-08-01T00:00:00.000Z');
+    const endDate = new Date('2026-08-31T23:59:59.000Z');
+
+    let page: { content: Acquisition[]; hasNext: boolean; nextCursor: string | null } | undefined;
+    service
+      .getAcquisitionsPage({
+        companyOid: 'company-1',
+        startDate,
+        endDate,
+        cursor: 'cursor-boundary',
+        direction: 'previous',
+        size: 5
+      })
+      .subscribe((response) => (page = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${ACQUISITIONS_URL}/page`, {
+      params: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        companyOid: 'company-1',
+        cursor: 'cursor-boundary',
+        direction: 'previous',
+        size: '5'
+      }
+    });
+    expect(page?.content.length).toBe(1);
+    expect(page?.hasNext).toBeTrue();
+    expect(page?.nextCursor).toBe('cursor-next');
+  });
+
+  it('should fetch the aggregated totals of the range', () => {
+    httpMock.get.and.returnValue(
+      of({ status: 200, message: 'OK', data: { totalInvestment: 40, totalExpenses: 100 } })
+    );
+    const startDate = new Date('2026-08-01T00:00:00.000Z');
+    const endDate = new Date('2026-08-31T23:59:59.000Z');
+
+    let summary: { totalInvestment: number; totalExpenses: number } | undefined;
+    service
+      .getAcquisitionsSummary(startDate, endDate, 'company-1')
+      .subscribe((response) => (summary = response.data));
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${ACQUISITIONS_URL}/summary`, {
+      params: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        companyOid: 'company-1'
+      }
+    });
+    expect(summary?.totalInvestment).toBe(40);
+    expect(summary?.totalExpenses).toBe(100);
+  });
+
   it('should create an acquisition through a POST and map the response', () => {
     const request: CreateAcquisitionRequest = { acquisitionTypeOid: 't1', realCost: 50 };
     httpMock.post.and.returnValue(of({ status: 200, message: 'OK', data: rawAcquisition }));

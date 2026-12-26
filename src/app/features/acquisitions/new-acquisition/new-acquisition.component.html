@@ -11,11 +11,14 @@
     <mat-card-content>
       <app-acquisition-form
         [acquisitionTypes]="acquisitionTypes()"
-        [products]="products()"
+        [productOptions]="productOptions()"
+        [isSearchingProducts]="isSearchingProducts()"
         [units]="units()"
+        [branches]="branches()"
         [isSaving]="isSaving()"
         (save)="onFormSave($event)"
         (cancel)="goBack()"
+        (productSearch)="onProductSearch($event)"
       />
     </mat-card-content>
   </mat-card>

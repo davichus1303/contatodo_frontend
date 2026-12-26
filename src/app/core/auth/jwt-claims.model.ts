@@ -32,6 +32,7 @@ export interface JwtClaims {
   readonly role?: string;
   readonly permissions: readonly JwtPermission[];
   readonly companyOid?: string;
+  readonly branchOid?: string;
   readonly isFirstLogin: boolean;
 }
 
@@ -58,7 +59,7 @@ export function parseJwtClaims(raw: unknown): Result<JwtClaims, readonly DomainE
     errors.push(domainError('sub', GENERAL_CONSTANTS.JWT.ERRORS.SUBJECT_NOT_NON_EMPTY_STRING));
   }
 
-  for (const field of ['roleId', 'roleName', 'role', 'companyOid'] as const) {
+  for (const field of ['roleId', 'roleName', 'role', 'companyOid', 'branchOid'] as const) {
     const value = raw[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
       errors.push(domainError(field, GENERAL_CONSTANTS.JWT.ERRORS.FIELD_NOT_STRING.replace('{field}', field)));
@@ -101,6 +102,7 @@ export function parseJwtClaims(raw: unknown): Result<JwtClaims, readonly DomainE
     role: optionalString(raw['role']),
     permissions,
     companyOid: optionalString(raw['companyOid']),
+    branchOid: optionalString(raw['branchOid']),
     isFirstLogin: raw['isFirstLogin'] === true || raw['firstLogin'] === true
   });
 }

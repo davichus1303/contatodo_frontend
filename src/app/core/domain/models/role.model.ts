@@ -24,6 +24,7 @@ export interface Role {
   readonly updatedDate: string;
   readonly byUserOid?: string | null;
   readonly updatedByUserOid?: string | null;
+  readonly companyOid?: string;
 }
 
 /**
@@ -107,6 +108,7 @@ export function createRole(raw: unknown): Result<Role, readonly DomainError[]> {
     createdDate: (raw['createdDate'] as string).trim(),
     updatedDate: (raw['updatedDate'] as string).trim(),
     byUserOid: optionalString(raw['byUserOid']),
-    updatedByUserOid: optionalString(raw['updatedByUserOid'])
+    updatedByUserOid: optionalString(raw['updatedByUserOid']),
+    companyOid: optionalString(raw['companyOid'])
   });
 }

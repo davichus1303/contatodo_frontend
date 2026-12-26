@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,12 +10,14 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { CursorDirection } from '@core/application/dto/acquisition-page.dto';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { AcquisitionsService } from '@core/application/acquisitions/acquisitions.service';
-import { Acquisition } from '@core/domain/models/acquisition.model';
+import { Acquisition, AcquisitionSummary } from '@core/domain/models/acquisition.model';
+import { AcquisitionPageQuery } from '@core/application/dto/acquisition-page.dto';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
@@ -67,31 +69,30 @@ export class AcquisitionsComponent implements OnDestroy {
   readonly isLoading = signal<boolean>(false);
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
+  /** Aggregated totals computed by the backend over the whole date range. */
+  readonly summary = signal<AcquisitionSummary>({ totalInvestment: 0, totalExpenses: 0 });
+  readonly hasNext = signal<boolean>(false);
+  readonly hasPrevious = signal<boolean>(false);
+  readonly pageSize = signal<number>(ACQUISITIONS_CONSTANTS.PAGINATION.DEFAULT_PAGE_SIZE);
+  readonly pageSizeOptions = ACQUISITIONS_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS;
   /** Unit names resolved from the historical catalog, keyed by identifier. */
   readonly unitNames = signal<ReadonlyMap<string, string>>(new Map());
+
+  private nextCursor: string | null = null;
+  private previousCursor: string | null = null;
+  private pendingCursor: string | null = null;
+  private pendingDirection: CursorDirection = 'next';
 
   /** True when the session can pick the company that scopes the acquisitions. */
   readonly canSelectCompany = this.permissionService.isRoot();
 
-  readonly totalInvestment = computed(() => {
-    return this.acquisitions()
-      .filter((acquisition: Acquisition) => !acquisition.productName || acquisition.productName === 'Unknown')
-      .reduce((sum: number, acquisition: Acquisition) => sum + acquisition.realCost, 0);
-  });
-
-  readonly totalExpenses = computed(() => {
-    return this.acquisitions()
-      .filter((acquisition: Acquisition) => acquisition.productName && acquisition.productName !== 'Unknown')
-      .reduce((sum: number, acquisition: Acquisition) => sum + acquisition.realCost, 0);
-  });
-
   constructor() {
     this.startDateControl.valueChanges
       .pipe(takeUntil(this.destroy$))
-      .subscribe(() => this.loadAcquisitions());
+      .subscribe(() => this.reloadFromFirstPage());
     this.endDateControl.valueChanges
       .pipe(takeUntil(this.destroy$))
-      .subscribe(() => this.loadAcquisitions());
+      .subscribe(() => this.reloadFromFirstPage());
     this.init();
   }
 
@@ -174,6 +175,7 @@ export class AcquisitionsComponent implements OnDestroy {
   onCompanySelected(companyOid: string | null): void {
     this.companyOid.set(companyOid);
     this.companySelection.select(companyOid);
+    this.resetNavigation();
 
     if (companyOid) {
       this.enableDateRange();
@@ -182,6 +184,9 @@ export class AcquisitionsComponent implements OnDestroy {
     } else {
       this.disableDateRange();
       this.acquisitions.set([]);
+      this.hasNext.set(false);
+      this.hasPrevious.set(false);
+      this.summary.set({ totalInvestment: 0, totalExpenses: 0 });
       this.unitNames.set(new Map());
     }
   }
@@ -246,10 +251,13 @@ export class AcquisitionsComponent implements OnDestroy {
   }
 
   /**
-   * Loads acquisitions from the backend based on selected date range.
+   * Loads acquisitions from the backend based on the selected date range.
+   *
+   * <p>Only the requested page travels over the wire; the totals are loaded
+   * separately over the whole range so they are not limited to the page.</p>
    */
   loadAcquisitions(): void {
-    if (this.isLoading() || this.isCompanyRequired()) {
+    if (this.isCompanyRequired()) {
       return;
     }
 
@@ -257,20 +265,109 @@ export class AcquisitionsComponent implements OnDestroy {
     const startDate = this.startDateControl.value;
     const endDate = this.endDateControl.value;
 
+    const query: AcquisitionPageQuery = {
+      companyOid: this.companyOid() ?? undefined,
+      startDate: startDate ?? undefined,
+      endDate: endDate ?? undefined,
+      cursor: this.pendingCursor ?? undefined,
+      direction: this.pendingDirection,
+      size: this.pageSize()
+    };
+
     this.acquisitionsService
-      .getAcquisitions(startDate ?? undefined, endDate ?? undefined, this.companyOid() ?? undefined)
-      .pipe(
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: (response: ApiResponse<Acquisition[]>) => {
-        this.acquisitions.set(response.data ?? []);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notifications.error(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_ACQUISITIONS);
-        this.isLoading.set(false);
-      }
-    });
+      .getAcquisitionsPage(query)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          const page = response.data;
+          this.acquisitions.set(page?.content ?? []);
+          this.hasNext.set(page?.hasNext ?? false);
+          this.hasPrevious.set(page?.hasPrevious ?? false);
+          this.nextCursor = page?.nextCursor ?? null;
+          this.previousCursor = page?.previousCursor ?? null;
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.notifications.error(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_ACQUISITIONS);
+          this.isLoading.set(false);
+        }
+      });
+
+    this.loadSummary(startDate ?? undefined, endDate ?? undefined);
+  }
+
+  /**
+   * Loads the aggregated totals for the same range as the list.
+   *
+   * @param startDate Optional start date.
+   * @param endDate Optional end date.
+   */
+  private loadSummary(startDate?: Date, endDate?: Date): void {
+    this.acquisitionsService
+      .getAcquisitionsSummary(startDate, endDate, this.companyOid() ?? undefined)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (response) => {
+          this.summary.set(response.data ?? { totalInvestment: 0, totalExpenses: 0 });
+        },
+        error: () => {
+          this.summary.set({ totalInvestment: 0, totalExpenses: 0 });
+        }
+      });
+  }
+
+  /**
+   * Moves the list to the page after the current one.
+   */
+  goToNextPage(): void {
+    if (!this.nextCursor) {
+      return;
+    }
+    this.pendingCursor = this.nextCursor;
+    this.pendingDirection = 'next';
+    this.loadAcquisitions();
+  }
+
+  /**
+   * Moves the list to the page before the current one.
+   */
+  goToPreviousPage(): void {
+    if (!this.previousCursor) {
+      return;
+    }
+    this.pendingCursor = this.previousCursor;
+    this.pendingDirection = 'previous';
+    this.loadAcquisitions();
+  }
+
+  /**
+   * Handles a page size change by restarting the navigation from the first page.
+   *
+   * @param size New page size.
+   */
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.reloadFromFirstPage();
+  }
+
+  /**
+   * Restarts the list from the first page after a filter changes.
+   */
+  private reloadFromFirstPage(): void {
+    this.resetNavigation();
+    this.loadAcquisitions();
+  }
+
+  /**
+   * Clears the cursor boundary so the next read starts from the first page.
+   */
+  private resetNavigation(): void {
+    this.pendingCursor = null;
+    this.pendingDirection = 'next';
+    this.nextCursor = null;
+    this.previousCursor = null;
+    this.hasNext.set(false);
+    this.hasPrevious.set(false);
   }
 
   /**

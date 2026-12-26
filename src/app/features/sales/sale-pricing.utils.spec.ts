@@ -1,7 +1,9 @@
 import { Deal } from '@core/domain/models/deal.model';
 import { Product } from '@core/domain/models/product.model';
 import {
-  buildOfferText,
+  buildOfferProductText,
+  buildOfferTierTexts,
+  buildPromotionText,
   calculateLineTotal,
   findApplicableOffer,
   resolveUnitPrice
@@ -61,11 +63,42 @@ describe('sale pricing utils', () => {
     expect(calculateLineTotal(product, [], 4)).toBe(300);
   });
 
-  it('should build the offer description with every placeholder resolved', () => {
-    const template =
-      'Oferta: “{{name}}” {{quantity}} x {{price}}$ desde {{from}} {{unit}} a {{unitPrice}}$';
-    const text = buildOfferText(template, 'Capibara', deal(2, 100), 'Unidad');
+  it('should price intermediate quantities with the reached tier unit price', () => {
+    const offers = [deal(3, 200), deal(12, 720)];
 
-    expect(text).toBe('Oferta: “Capibara” 2 x 100.00$ desde 2 Unidad a 50.00$');
+    expect(resolveUnitPrice(product, offers, 4)).toBeCloseTo(200 / 3, 10);
+    expect(calculateLineTotal(product, offers, 4)).toBe(266.67);
+    expect(calculateLineTotal(product, offers, 12)).toBe(720);
+    expect(calculateLineTotal(product, offers, 13)).toBe(780);
+  });
+
+  it('should describe a tier with its threshold and resulting unit price', () => {
+    const template = 'desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)';
+
+    expect(buildOfferTierTexts(template, [deal(3, 200)], 'Unidad'))
+      .toEqual(['desde 3 Unidad → $200.00 ($66.67/u.)']);
+  });
+
+  it('should describe every tier ordered by quantity ascending', () => {
+    const template = 'desde {{from}} {{unit}} → ${{price}} (${{unitPrice}}/u.)';
+
+    expect(buildOfferTierTexts(template, [deal(12, 720), deal(3, 200)], 'Unidad'))
+      .toEqual([
+        'desde 3 Unidad → $200.00 ($66.67/u.)',
+        'desde 12 Unidad → $720.00 ($60.00/u.)'
+      ]);
+  });
+
+  it('should join every tier into the product offer text', () => {
+    const tiers = ['desde 3 Unidad → $200.00 ($66.67/u.)', 'desde 12 Unidad → $720.00 ($60.00/u.)'];
+
+    expect(buildOfferProductText('{{name}}: {{tiers}}', 'Capibara', tiers, ' · '))
+      .toBe('Capibara: desde 3 Unidad → $200.00 ($66.67/u.) · desde 12 Unidad → $720.00 ($60.00/u.)');
+  });
+
+  it('should build the promotion label of the applied tier', () => {
+    const template = '{{quantity}} × ${{price}} (${{unitPrice}}/u.)';
+
+    expect(buildPromotionText(template, deal(3, 200))).toBe('3 × $200.00 ($66.67/u.)');
   });
 });

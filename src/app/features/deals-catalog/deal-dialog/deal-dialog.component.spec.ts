@@ -32,7 +32,7 @@ describe('DealDialogComponent', () => {
   ];
 
   const units = [
-    { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false }
+    { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false, isDefault: false }
   ];
 
   const deal: Deal = {
@@ -87,6 +87,25 @@ describe('DealDialogComponent', () => {
 
     expect(dealsServiceSpy.createDeal).toHaveBeenCalledWith({
       companyOid: 'company-1',
+      productOid: 'product-1',
+      unitOfMeasureOid: 'uom-1',
+      quantity: 3,
+      price: 30
+    });
+  });
+
+  it('should create a deal for a non-root session without a company identifier', () => {
+    configure({ mode: 'create', products, units }, false, null);
+
+    component.form.controls.productOid.setValue('product-1');
+    component.form.controls.unitOfMeasureOid.setValue('uom-1');
+    component.form.controls.quantity.setValue(3);
+    component.form.controls.price.setValue(30);
+
+    component.submit();
+
+    expect(dealsServiceSpy.createDeal).toHaveBeenCalledWith({
+      companyOid: undefined,
       productOid: 'product-1',
       unitOfMeasureOid: 'uom-1',
       quantity: 3,

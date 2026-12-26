@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,6 +9,7 @@ import { ProductsService } from '@core/application/products/products.service';
 import { AcquisitionTypeService } from '@core/application/acquisition-types/acquisition-type.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { Acquisition } from '@core/domain/models/acquisition.model';
@@ -43,13 +44,17 @@ const formModel = {
   invoiceNumber: null,
   observations: null,
   newProductDescription: null,
-  newProductStock: null
+  newProductStock: null,
+  barcode: null,
+  branches: []
 };
 
 describe('NewAcquisitionComponent', () => {
   let component: NewAcquisitionComponent;
   let fixture: ComponentFixture<NewAcquisitionComponent>;
-  let getAllProductsSpy: jasmine.Spy;
+  let getProductByBarcodeSpy: jasmine.Spy;
+  let getProductByCodeSpy: jasmine.Spy;
+  let getProductsByNameSpy: jasmine.Spy;
   let createAcquisitionSpy: jasmine.Spy;
   let successSpy: jasmine.Spy;
   let errorSpy: jasmine.Spy;
@@ -60,15 +65,22 @@ describe('NewAcquisitionComponent', () => {
    *
    * @param selectedCompanyOid Company already selected on the acquisitions list.
    * @param confirmed Whether the confirmation dialog is accepted.
-   * @param productsError When true the products request fails.
+   * @param searchError When true the product search requests fail.
    */
   function setup(
     selectedCompanyOid: string | null = 'company-1',
     confirmed = true,
-    productsError = false
+    searchError = false
   ): void {
-    getAllProductsSpy = jasmine.createSpy('getAllProducts').and.returnValue(
-      productsError
+    const notFound = throwError(() => ({ status: 404 }));
+    getProductByBarcodeSpy = jasmine.createSpy('getProductByBarcode').and.returnValue(
+      searchError ? throwError(() => ({ status: 500 })) : notFound
+    );
+    getProductByCodeSpy = jasmine.createSpy('getProductByCode').and.returnValue(
+      searchError ? throwError(() => ({ status: 500 })) : notFound
+    );
+    getProductsByNameSpy = jasmine.createSpy('getProductsByName').and.returnValue(
+      searchError
         ? throwError(() => ({ status: 500 }))
         : of({ status: 200, message: 'OK', data: [] } as ApiResponse<never[]>)
     );
@@ -86,7 +98,14 @@ describe('NewAcquisitionComponent', () => {
           provide: AcquisitionsService,
           useValue: { getAcquisitions: jasmine.createSpy('getAcquisitions'), createAcquisition: createAcquisitionSpy }
         },
-        { provide: ProductsService, useValue: { getAllProducts: getAllProductsSpy } },
+        {
+          provide: ProductsService,
+          useValue: {
+            getProductByBarcode: getProductByBarcodeSpy,
+            getProductByCode: getProductByCodeSpy,
+            getProductsByName: getProductsByNameSpy
+          }
+        },
         {
           provide: AcquisitionTypeService,
           useValue: {
@@ -101,6 +120,14 @@ describe('NewAcquisitionComponent', () => {
             getActiveUnits: jasmine
               .createSpy('getActiveUnits')
               .and.returnValue(of([]))
+          }
+        },
+        {
+          provide: BranchesService,
+          useValue: {
+            getBranches: jasmine
+              .createSpy('getBranches')
+              .and.returnValue(of({ status: 200, message: 'OK', data: [] }))
           }
         },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
@@ -127,19 +154,33 @@ describe('NewAcquisitionComponent', () => {
     TestBed.inject(CompanySelectionService).select(null);
   });
 
-  it('should load the products of the inherited company and offer no company selector', () => {
+  it('should offer no company selector', () => {
     setup('company-1');
 
-    expect(getAllProductsSpy).toHaveBeenCalledWith('company-1');
     expect(fixture.nativeElement.querySelector('mat-select[aria-label*="COMPANY" i]')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('ACQUISITIONS.SELECT_COMPANY');
   });
 
-  it('should load the products of the session company when no selection was made', () => {
+  it('should search products against the inherited company', fakeAsync(() => {
+    setup('company-1');
+
+    component.onProductSearch('cevi');
+    tick(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
+    expect(getProductByBarcodeSpy).toHaveBeenCalledWith('cevi', 'company-1');
+    expect(getProductByCodeSpy).toHaveBeenCalledWith('cevi', 'company-1');
+    expect(getProductsByNameSpy).toHaveBeenCalledWith('cevi', 'company-1', ACQUISITIONS_CONSTANTS.SEARCH.MAX_NAME_RESULTS);
+  }));
+
+  it('should search products against the session company when no selection was made', fakeAsync(() => {
     setup(null);
 
-    expect(getAllProductsSpy).toHaveBeenCalledWith(undefined);
-  });
+    component.onProductSearch('cevi');
+    tick(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
+    expect(getProductByBarcodeSpy).toHaveBeenCalledWith('cevi', undefined);
+    expect(getProductsByNameSpy).toHaveBeenCalledWith('cevi', undefined, ACQUISITIONS_CONSTANTS.SEARCH.MAX_NAME_RESULTS);
+  }));
 
   it('should save the acquisition against the inherited company', () => {
     setup('company-1');
@@ -174,9 +215,31 @@ describe('NewAcquisitionComponent', () => {
     expect(component.isSaving()).toBeFalse();
   });
 
-  it('should notify the error when the products cannot be loaded', () => {
+  it('should select the product on an exact barcode match', fakeAsync(() => {
+    setup('company-1');
+    const product = { id: 'p1', name: 'Cemento', code: 'P001' } as never;
+    getProductByBarcodeSpy.and.returnValue(
+      of({ status: 200, message: 'OK', data: product } as ApiResponse<never>)
+    );
+
+    component.onProductSearch('7501234567890');
+    tick(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+    // Selecting the product echoes an empty term through the search stream.
+    tick(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
+    expect(getProductsByNameSpy).not.toHaveBeenCalled();
+    expect(component.isSearchingProducts()).toBeFalse();
+    expect(component.productOptions()).toEqual([]);
+  }));
+
+  it('should notify the error when the product search fails', fakeAsync(() => {
     setup('company-1', true, true);
 
+    component.onProductSearch('cevi');
+    tick(ACQUISITIONS_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
     expect(errorSpy).toHaveBeenCalledWith(ACQUISITIONS_CONSTANTS.MESSAGES.ERROR_LOADING_PRODUCTS);
-  });
+    expect(component.isSearchingProducts()).toBeFalse();
+    expect(component.productOptions()).toEqual([]);
+  }));
 });

@@ -124,6 +124,34 @@ describe('parseJwtClaims', () => {
     }
   });
 
+  it('should read the branch claim when present', () => {
+    const result = parseJwtClaims(validClaims({ branchOid: '  b1  ' }));
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.branchOid).toBe('b1');
+    }
+  });
+
+  it('should leave the branch claim undefined when absent or blank', () => {
+    expect(parseJwtClaims(validClaims()).ok).toBeTrue();
+
+    const blank = parseJwtClaims(validClaims({ branchOid: '   ' }));
+    expect(blank.ok).toBeTrue();
+    if (blank.ok) {
+      expect(blank.value.branchOid).toBeUndefined();
+    }
+  });
+
+  it('should reject a non-string branch claim', () => {
+    const result = parseJwtClaims(validClaims({ branchOid: 7 }));
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((error) => error.field)).toContain('branchOid');
+    }
+  });
+
   it('should reject non-array permissionOfRole', () => {
     const result = parseJwtClaims(validClaims({ permissionOfRole: 'all' }));
 

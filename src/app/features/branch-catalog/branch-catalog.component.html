@@ -1,0 +1,83 @@
+<div class="branch-catalog-page">
+  <div class="page-header">
+    <div>
+      <h1>{{ i18nService.translate('BRANCH_CATALOG.TITLE') }}</h1>
+      @if (canSelectCompany) {
+        <mat-form-field appearance="outline" class="company-selector">
+          <mat-label>{{ i18nService.translate('BRANCH_CATALOG.SELECT_COMPANY') }}</mat-label>
+          <mat-select [value]="companyOid()" (selectionChange)="onCompanySelected($event.value)">
+            @for (company of companies(); track company.id) {
+              <mat-option [value]="company.id">{{ company.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <p>{{ i18nService.translate('BRANCH_CATALOG.SUBTITLE') }}</p>
+      }
+    </div>
+    <div class="actions">
+      <button *appPermission="'/branch'; action: 'create'" mat-raised-button color="primary" (click)="openCreateDialog()" [disabled]="isCreateDisabled()">
+        <mat-icon>add</mat-icon>
+        <span>{{ i18nService.translate('BRANCH_CATALOG.NEW_BUTTON') }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>{{ i18nService.translate('BRANCH_CATALOG.SEARCH.LABEL') }}</mat-label>
+      <input matInput [formControl]="searchControl" [placeholder]="i18nService.translate('BRANCH_CATALOG.SEARCH.PLACEHOLDER')" />
+      <mat-icon matPrefix>search</mat-icon>
+    </mat-form-field>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (filteredBranches().length === 0) {
+    <div class="empty-state">
+      <mat-icon>store</mat-icon>
+      <p>{{ i18nService.translate('BRANCH_CATALOG.EMPTY_STATE') }}</p>
+    </div>
+  } @else {
+    <div class="branches-grid">
+      @for (branch of filteredBranches(); track branch.id) {
+        <mat-card class="branch-card">
+          <mat-card-content>
+            <div class="card-header">
+              <h3>{{ branch.name }}</h3>
+              <span [class]="getStatusBadgeClass(branch.isActive)" class="status-badge">
+                {{ branch.isActive ? i18nService.translate('BRANCH_CATALOG.STATUS.ACTIVE') : i18nService.translate('BRANCH_CATALOG.STATUS.INACTIVE') }}
+              </span>
+            </div>
+            <div class="details">
+              <div class="detail">
+                <mat-icon>place</mat-icon>
+                <span>{{ branch.ubication || i18nService.translate('BRANCH_CATALOG.NOT_AVAILABLE') }}</span>
+              </div>
+              <div class="detail">
+                <mat-icon>phone</mat-icon>
+                <span>{{ branch.phoneNumber || i18nService.translate('BRANCH_CATALOG.NOT_AVAILABLE') }}</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button *appPermission="'/branch'; action: 'update'" mat-icon-button color="primary" [title]="i18nService.translate('BRANCH_CATALOG.ACTIONS.EDIT')" (click)="openEditDialog(branch)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button *appPermission="'/branch'; action: 'delete'" mat-icon-button color="warn" [title]="i18nService.translate('BRANCH_CATALOG.ACTIONS.DELETE')" (click)="openDeleteDialog(branch)">
+                <mat-icon>delete</mat-icon>
+              </button>
+              <mat-slide-toggle
+                [checked]="branch.isActive"
+                [disabled]="isUpdating(branch.id)"
+                (change)="onStatusToggle(branch, $event)"
+                [title]="i18nService.translate('BRANCH_CATALOG.ACTIONS.TOGGLE_STATUS')"
+              ></mat-slide-toggle>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  }
+</div>

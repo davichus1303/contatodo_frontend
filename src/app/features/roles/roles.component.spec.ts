@@ -9,6 +9,8 @@ import { Role } from '@core/domain/models/role.model';
 import { Module } from '@core/domain/models/module.model';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { PermissionService } from '@core/application/permissions/permission.service';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { CompaniesService } from '@core/application/companies/companies.service';
 import { UpdateRoleRequest } from '@core/application/dto/role-request.dto';
 import { RoleDialogComponent } from './role-dialog/role-dialog.component';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
@@ -79,6 +81,8 @@ describe('RolesComponent', () => {
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
         { provide: I18nService, useValue: { translate: translateSpy } },
         { provide: PermissionService, useValue: { isRoot: () => false, hasAccessByLink: () => of(true) } },
+        { provide: CompanySelectionService, useValue: { companyOid: () => null, select: () => undefined } },
+        { provide: CompaniesService, useValue: { getActiveCompanies: () => of({ status: 200, message: 'OK', data: [] }) } },
         provideAnimationsAsync()
       ]
     });
@@ -155,7 +159,7 @@ describe('RolesComponent', () => {
 
     component.onDelete(viewRole);
 
-    expect(deleteRoleSpy).toHaveBeenCalledWith('r1');
+    expect(deleteRoleSpy).toHaveBeenCalledWith('r1', undefined);
     expect(successSpy).toHaveBeenCalledTimes(1);
     expect(getRolesSpy).toHaveBeenCalledTimes(1);
     expect(component.isDeleting('r1')).toBeFalse();
@@ -177,7 +181,7 @@ describe('RolesComponent', () => {
 
     component.onToggleChange(viewRole, { checked: false } as MatSlideToggleChange);
 
-    const expected: UpdateRoleRequest = { isActive: false };
+    const expected: UpdateRoleRequest = { isActive: false, companyOid: undefined };
     expect(updateRoleSpy).toHaveBeenCalledWith('r1', expected);
     expect(successSpy).toHaveBeenCalledTimes(1);
     expect(getRolesSpy).toHaveBeenCalledTimes(1);

@@ -24,6 +24,7 @@ describe('UnitOfMeasureDialogComponent', () => {
     isDeleted: false,
     isDivisible: true,
     isPack: true,
+    isDefault: true,
     companyOid: 'company-1'
   };
 
@@ -68,7 +69,7 @@ describe('UnitOfMeasureDialogComponent', () => {
       component.submit();
 
       expect(unitOfMeasureServiceSpy.updateUnitOfMeasure)
-        .toHaveBeenCalledWith('u1', { name: 'Kilogram', abrev: 'kg', isDivisible: true, isPack: true }, 'company-1');
+        .toHaveBeenCalledWith('u1', { name: 'Kilogram', abrev: 'kg', isDivisible: true, isPack: true, isDefault: true }, 'company-1');
     });
 
     it('should omit the company when the session already carries it', () => {
@@ -79,7 +80,7 @@ describe('UnitOfMeasureDialogComponent', () => {
       component.submit();
 
       expect(unitOfMeasureServiceSpy.updateUnitOfMeasure)
-        .toHaveBeenCalledWith('u1', { name: 'Kilogram', abrev: 'kg', isDivisible: true, isPack: true }, undefined);
+        .toHaveBeenCalledWith('u1', { name: 'Kilogram', abrev: 'kg', isDivisible: true, isPack: true, isDefault: true }, undefined);
     });
   });
 
@@ -90,6 +91,7 @@ describe('UnitOfMeasureDialogComponent', () => {
       component.form.controls.abrev.setValue('  kg  ');
       component.form.controls.isDivisible.setValue(true);
       component.form.controls.isPack.setValue(true);
+      component.form.controls.isDefault.setValue(true);
 
       component.submit();
 
@@ -99,7 +101,8 @@ describe('UnitOfMeasureDialogComponent', () => {
           abrev: 'kg',
           companyOid: 'company-1',
           isDivisible: true,
-          isPack: true
+          isPack: true,
+          isDefault: true
         });
     });
 
@@ -116,7 +119,8 @@ describe('UnitOfMeasureDialogComponent', () => {
           abrev: 'kg',
           companyOid: undefined,
           isDivisible: false,
-          isPack: false
+          isPack: false,
+          isDefault: false
         });
     });
   });

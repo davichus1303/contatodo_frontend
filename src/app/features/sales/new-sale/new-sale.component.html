@@ -17,6 +17,20 @@
   </div>
 
   <ng-container *ngIf="!canSelectCompany || companyOid()">
+    <ng-container *ngIf="branches().length > 0">
+      <mat-form-field *ngIf="!isBranchLocked()" appearance="outline" class="branch-selector">
+        <mat-label>{{ i18nService.translate('sales.selectBranch') }}</mat-label>
+        <mat-select [value]="branchOid()" (selectionChange)="onBranchSelected($event.value)">
+          <mat-option *ngFor="let branch of branches()" [value]="branch.id">
+            {{ branch.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+      <div *ngIf="isBranchLocked()" class="branch-badge">
+        {{ i18nService.translate('sales.branch') }}: {{ lockedBranchName() }}
+      </div>
+    </ng-container>
+
     <div class="add-row">
       <mat-form-field appearance="outline" class="search-field">
         <mat-icon matPrefix>search</mat-icon>
@@ -87,6 +101,50 @@
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
       <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
     </table>
+
+    <section class="payment-methods-box" *ngIf="lines().length > 0">
+      <h2 class="payment-methods-title">
+        {{ i18nService.translate('sales.paymentMethodsTitle') }}
+      </h2>
+
+      <p class="payment-methods-empty" *ngIf="paymentMethods().length === 0">
+        {{ i18nService.translate('sales.paymentMethodsEmpty') }}
+      </p>
+
+      <div class="payment-method-row" *ngFor="let pm of paymentMethods()">
+        <mat-slide-toggle
+          [checked]="isSelected(pm.id)"
+          (change)="togglePaymentMethod(pm.id, $event.checked)"
+        >
+          {{ pm.name }}
+        </mat-slide-toggle>
+
+        <mat-form-field
+          *ngIf="isSelected(pm.id) && selectedPaymentMethodOids().length > 1"
+          appearance="outline"
+          class="payment-amount-field"
+        >
+          <mat-label>{{ i18nService.translate('sales.paymentAmount') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            min="0"
+            [value]="paymentAmountFor(pm.id)"
+            (input)="onPaymentAmountChange(pm.id, $any($event.target).value)"
+          />
+        </mat-form-field>
+      </div>
+
+      <div
+        class="payment-sum"
+        [class.invalid]="paymentAmountsInvalid()"
+        *ngIf="selectedPaymentMethodOids().length > 0"
+      >
+        {{ i18nService.translate('sales.paymentSum') }}:
+        {{ formatCurrency(paymentAmountsTotal()) }} / {{ formatCurrency(total()) }}
+      </div>
+    </section>
 
     <div class="empty-sale" *ngIf="lines().length === 0">
       {{ i18nService.translate('sales.emptySale') }}

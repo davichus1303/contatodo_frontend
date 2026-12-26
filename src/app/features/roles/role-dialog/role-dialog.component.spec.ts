@@ -5,6 +5,8 @@ import { of, throwError } from 'rxjs';
 import { RoleDialogComponent } from './role-dialog.component';
 import { RolesService } from '@core/application/roles/roles.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
+import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { PermissionService } from '@core/application/permissions/permission.service';
 import { Module } from '@core/domain/models/module.model';
 import { Role } from '@core/domain/models/role.model';
 import { CreateRoleRequest, UpdateRoleRequest } from '@core/application/dto/role-request.dto';
@@ -72,6 +74,8 @@ describe('RoleDialogComponent', () => {
           }
         },
         { provide: NotificationService, useValue: { success: successSpy, error: errorSpy } },
+        { provide: CompanySelectionService, useValue: { companyOid: () => null, select: () => undefined } },
+        { provide: PermissionService, useValue: { isRoot: () => false } },
         provideAnimationsAsync()
       ]
     });
@@ -140,7 +144,8 @@ describe('RoleDialogComponent', () => {
         name: 'Admin',
         permissions: [
           { moduleOid: 'm1', permissions: { create: true, update: false, delete: false, view: true } }
-        ]
+        ],
+        companyOid: undefined
       };
       expect(createRoleSpy).toHaveBeenCalledWith(expected);
       expect(successSpy).toHaveBeenCalledWith(labels.createdMessage);
@@ -207,7 +212,8 @@ describe('RoleDialogComponent', () => {
             moduleOid: 'm1',
             permissions: { create: true, update: true, delete: true, view: true }
           }
-        ]
+        ],
+        companyOid: undefined
       };
       expect(updateRoleSpy).toHaveBeenCalledWith('r1', expected);
       expect(successSpy).toHaveBeenCalledWith(labels.updatedMessage);
