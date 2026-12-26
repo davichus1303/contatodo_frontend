@@ -48,24 +48,15 @@ export class AcquisitionFormComponent {
   readonly i18nService = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Available acquisition types loaded by the container. */
   readonly acquisitionTypes = input<AcquisitionType[]>([]);
-  /** Name matches returned by the container's product search for the current term. */
   readonly productOptions = input<Product[]>([]);
-  /** True while the container is resolving the current search term. */
   readonly isSearchingProducts = input<boolean>(false);
-  /** Active units of measure of the company, used by the unit selectors. */
   readonly units = input<UnitOfMeasure[]>([]);
-  /** Non-deleted branches of the company used by the branch assignment table. */
   readonly branches = input<Branch[]>([]);
-  /** True while the container is submitting the acquisition. */
   readonly isSaving = input<boolean>(false);
 
-  /** Emitted when the user requests to save a valid form. */
   readonly save = output<AcquisitionFormModel>();
-  /** Emitted when the user cancels the form. */
   readonly cancel = output<void>();
-  /** Emitted with the raw product search text on every keystroke. */
   readonly productSearch = output<string>();
 
   readonly acquisitionForm: FormGroup;
@@ -73,7 +64,6 @@ export class AcquisitionFormComponent {
   readonly productSearchValue = signal<string | Product | null>(null);
   readonly selectedAcquisitionUnitOid = signal<string | null>(null);
 
-  // Mirrored control values driving computed costs/validity.
   readonly realCost = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
   readonly quantity = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
   readonly newProductStock = signal(ACQUISITIONS_CONSTANTS.NUMBERS.ZERO);
@@ -81,8 +71,8 @@ export class AcquisitionFormComponent {
   readonly selectedAcquisitionTypeId = signal<string | null>(null);
 
   readonly branchAssignments = signal<readonly ProductBranch[]>([]);
-  /** Minimum quantity per branch assignment; acquisitions must distribute at least one unit. */
   readonly branchMinQuantity = ACQUISITIONS_CONSTANTS.NUMBERS.ONE;
+
   /**
    * Unit real cost captured from the selected product.
    *

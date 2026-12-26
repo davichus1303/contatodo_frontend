@@ -28,7 +28,6 @@ export const ACQUISITIONS_CONSTANTS = {
   SEARCH: {
     DEBOUNCE_MS: GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS,
     MAX_NAME_RESULTS: 5,
-    /** Minimum digits for a search term to be treated as a scanned barcode. */
     SCANNED_CODE_MIN_LENGTH: 6
   },
   PAGINATION: {
