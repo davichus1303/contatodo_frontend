@@ -6,6 +6,7 @@ import { BranchDialogComponent, BranchDialogData } from './branch-dialog.compone
 import { I18nService } from '@core/i18n/i18n.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { BranchesService } from '@core/application/branches/branches.service';
+import { ProductsService } from '@core/application/products/products.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { Branch } from '@core/domain/models/branch.model';
@@ -14,6 +15,7 @@ describe('BranchDialogComponent', () => {
   let component: BranchDialogComponent;
   let fixture: ComponentFixture<BranchDialogComponent>;
   let branchesServiceSpy: jasmine.SpyObj<BranchesService>;
+  let productsServiceSpy: jasmine.SpyObj<ProductsService>;
   let closeSpy: jasmine.Spy;
 
   const branch: Branch = {
@@ -35,6 +37,7 @@ describe('BranchDialogComponent', () => {
         { provide: I18nService, useValue: { translate: (key: string) => key } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) },
         { provide: BranchesService, useValue: branchesServiceSpy },
+        { provide: ProductsService, useValue: productsServiceSpy },
         { provide: PermissionService, useValue: { isRoot: () => isRoot } },
         { provide: CompanySelectionService, useValue: { companyOid: () => selectedCompanyOid } },
         provideAnimationsAsync()
@@ -54,11 +57,22 @@ describe('BranchDialogComponent', () => {
       'BranchesService',
       ['createBranch', 'updateBranch']
     );
+    productsServiceSpy = jasmine.createSpyObj<ProductsService>(
+      'ProductsService',
+      ['hasProductOutOfBranch']
+    );
     branchesServiceSpy.updateBranch.and.returnValue(of({ status: 200, message: 'ok', data: branch }));
     branchesServiceSpy.createBranch.and.returnValue(of({ status: 200, message: 'ok', data: branch }));
+    productsServiceSpy.hasProductOutOfBranch.and.returnValue(of({ status: 200, message: 'ok', data: true }));
   });
 
   describe('in edit mode', () => {
+    it('should not check products out of branch', () => {
+      configure({ mode: 'edit', branch }, true, 'company-1');
+
+      expect(productsServiceSpy.hasProductOutOfBranch).not.toHaveBeenCalled();
+    });
+
     it('should send the trimmed fields and the selected company so a root session can update the branch', () => {
       configure({ mode: 'edit', branch }, true, 'company-1');
       component.form.controls.name.setValue('  Sucursal Sur  ');
@@ -89,6 +103,20 @@ describe('BranchDialogComponent', () => {
   });
 
   describe('in create mode', () => {
+    it('should check products out of branch on open', () => {
+      configure({ mode: 'create' }, true, 'company-1');
+
+      expect(productsServiceSpy.hasProductOutOfBranch).toHaveBeenCalledWith('company-1');
+      expect(component.showTransferToggle()).toBeTrue();
+    });
+
+    it('should hide transfer toggle when there are no products out of branch', () => {
+      productsServiceSpy.hasProductOutOfBranch.and.returnValue(of({ status: 200, message: 'ok', data: false }));
+      configure({ mode: 'create' }, true, 'company-1');
+
+      expect(component.showTransferToggle()).toBeFalse();
+    });
+
     it('should send the fields together with the selected company', () => {
       configure({ mode: 'create' }, true, 'company-1');
       component.form.controls.name.setValue('  Sucursal Norte  ');
@@ -101,7 +129,8 @@ describe('BranchDialogComponent', () => {
         name: 'Sucursal Norte',
         ubication: 'Lima',
         phoneNumber: '987654321',
-        companyOid: 'company-1'
+        companyOid: 'company-1',
+        transferProducts: false
       });
     });
 
@@ -115,7 +144,24 @@ describe('BranchDialogComponent', () => {
         name: 'Sucursal Norte',
         ubication: '',
         phoneNumber: '',
-        companyOid: undefined
+        companyOid: undefined,
+        transferProducts: false
+      });
+    });
+
+    it('should send transferProducts true when the toggle is enabled', () => {
+      configure({ mode: 'create' }, true, 'company-1');
+      component.form.controls.name.setValue('Sucursal Norte');
+      component.form.controls.transferProducts.setValue(true);
+
+      component.submit();
+
+      expect(branchesServiceSpy.createBranch).toHaveBeenCalledWith({
+        name: 'Sucursal Norte',
+        ubication: '',
+        phoneNumber: '',
+        companyOid: 'company-1',
+        transferProducts: true
       });
     });
   });

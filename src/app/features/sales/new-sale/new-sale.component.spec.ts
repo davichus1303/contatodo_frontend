@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -15,6 +15,7 @@ import { Product } from '@core/domain/models/product.model';
 import { Sale } from '@core/domain/models/sale.model';
 import { NewSaleComponent, SaleLineDraft } from './new-sale.component';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+import { SALES_CONSTANTS } from '@shared/constants/sales.constants';
 
 /**
  * Coverage for the branch gating of the new sale page.
@@ -665,4 +666,85 @@ describe('NewSaleComponent unit resolution', () => {
 
     expect(component.lines()[0].unitOfMeasureOid).toBe('uom-g');
   });
+});
+
+/**
+ * Coverage for the stock filter sent by sale product lookups.
+ *
+ * Zero-stock products are excluded by the backend before a search result is
+ * returned, and the selected branch is forwarded so branch-level stock is
+ * honored as well.
+ */
+describe('NewSaleComponent stock-filtered product lookups', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      GENERAL_CONSTANTS.STORAGE.AUTH_TOKEN,
+      `header.${btoa(JSON.stringify({ sub: 'seller@example.com', branchOid: 'b1' }))}.signature`
+    );
+
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.expectOne((req) => req.url.includes('/branch'))
+      .flush({
+        status: 200,
+        message: 'OK',
+        data: [{ id: 'b1', name: 'Centro', isActive: true, isDelete: false }]
+      });
+    httpTesting.match((req) => req.url.includes('payment-methods'))
+      .forEach((request) => request.flush({ status: 200, message: 'OK', data: [] }));
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should send onlyWithStock and the selected branch on barcode, code and name lookups', fakeAsync(() => {
+    component.searchControl.controls.search.setValue('Cafe');
+    tick(SALES_CONSTANTS.SEARCH.DEBOUNCE_MS);
+
+    const barcodeRequest = httpTesting.expectOne((req) => req.url.includes('/products/barcode/Cafe'));
+    expect(barcodeRequest.request.params.get('onlyWithStock')).toBe('true');
+    expect(barcodeRequest.request.params.get('branchOid')).toBe('b1');
+    barcodeRequest.flush({ status: 404, message: 'Not found', data: null });
+
+    const codeRequest = httpTesting.expectOne((req) => req.url.includes('/products/code/Cafe'));
+    expect(codeRequest.request.params.get('onlyWithStock')).toBe('true');
+    expect(codeRequest.request.params.get('branchOid')).toBe('b1');
+    codeRequest.flush({ status: 404, message: 'Not found', data: null });
+
+    const nameRequest = httpTesting.expectOne((req) => req.url.includes('/products/name/Cafe'));
+    expect(nameRequest.request.params.get('onlyWithStock')).toBe('true');
+    expect(nameRequest.request.params.get('branchOid')).toBe('b1');
+    expect(nameRequest.request.params.get('limit')).toBe(String(SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS));
+    nameRequest.flush({ status: 200, message: 'OK', data: [] });
+
+    expect(component.noSearchResults()).toBeTrue();
+  }));
 });

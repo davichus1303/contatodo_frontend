@@ -410,16 +410,20 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
   /**
    * Looks up an exact barcode match, falling back to the product code.
    *
+   * <p>Sales lookups request only products with stock greater than zero in the
+   * selected branch, so out-of-stock products are never added to a sale.</p>
+   *
    * @param term Search term.
    * @returns Observable with the matching product, or null when none exists.
    */
   private findExactProduct(term: string): Observable<Product | null> {
+    const options = { onlyWithStock: true, branchOid: this.branchOid() ?? undefined };
     return this.productsService
-      .getProductByBarcode(term, this.companyOid() ?? undefined)
+      .getProductByBarcode(term, this.companyOid() ?? undefined, options)
       .pipe(
         map((response) => response.data ?? null),
         catchError(() =>
-          this.productsService.getProductByCode(term, this.companyOid() ?? undefined).pipe(
+          this.productsService.getProductByCode(term, this.companyOid() ?? undefined, options).pipe(
             map((response) => response.data ?? null),
             catchError(() => of(null))
           )
@@ -435,7 +439,12 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
    */
   private loadNameMatches(term: string): Observable<void> {
     return this.productsService
-      .getProductsByName(term, this.companyOid() ?? undefined, SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS)
+      .getProductsByName(
+        term,
+        this.companyOid() ?? undefined,
+        SALES_CONSTANTS.SEARCH.MAX_NAME_RESULTS,
+        { onlyWithStock: true, branchOid: this.branchOid() ?? undefined }
+      )
       .pipe(
         map((response) => {
           const results = response.data ?? [];

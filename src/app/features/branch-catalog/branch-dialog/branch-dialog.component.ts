@@ -7,7 +7,9 @@ import { MatDialog, MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { BranchesService } from '@core/application/branches/branches.service';
+import { ProductsService } from '@core/application/products/products.service';
 import { CreateBranchRequest, UpdateBranchRequest } from '@core/application/dto/branch-request.dto';
 import { Branch } from '@core/domain/models/branch.model';
 import { NotificationService } from '@core/application/notifications/notification.service';
@@ -17,6 +19,7 @@ import { PermissionService } from '@core/application/permissions/permission.serv
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
 import { nonBlank } from '@shared/validators/domain.validators';
 import { openConfirmationDialog } from '@shared/utils/dialog.utils';
+import { LoadingOverlayComponent } from '@shared/components/loading-overlay/loading-overlay.component';
 
 export type BranchDialogMode = 'create' | 'edit';
 
@@ -29,6 +32,7 @@ type BranchFormModel = {
   name: FormControl<string>;
   ubication: FormControl<string>;
   phoneNumber: FormControl<string>;
+  transferProducts: FormControl<boolean>;
 };
 
 @Component({
@@ -41,7 +45,9 @@ type BranchFormModel = {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    MatSlideToggleModule,
+    LoadingOverlayComponent
   ],
   templateUrl: './branch-dialog.component.html',
   styleUrls: ['./branch-dialog.component.scss'],
@@ -52,6 +58,7 @@ export class BranchDialogComponent {
   private readonly data = inject<BranchDialogData>(MAT_DIALOG_DATA);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly branchesService = inject(BranchesService);
+  private readonly productsService = inject(ProductsService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly permissionService = inject(PermissionService);
@@ -60,6 +67,7 @@ export class BranchDialogComponent {
   readonly i18nService = inject(I18nService);
   readonly mode: BranchDialogMode = this.data.mode;
   readonly isSaving = signal<boolean>(false);
+  readonly showTransferToggle = signal<boolean>(false);
 
   readonly form: FormGroup<BranchFormModel>;
 
@@ -69,8 +77,22 @@ export class BranchDialogComponent {
         validators: [Validators.required, nonBlank()]
       }),
       ubication: this.formBuilder.control(this.data.branch?.ubication ?? ''),
-      phoneNumber: this.formBuilder.control(this.data.branch?.phoneNumber ?? '')
+      phoneNumber: this.formBuilder.control(this.data.branch?.phoneNumber ?? ''),
+      transferProducts: this.formBuilder.control(false)
     });
+
+    if (this.mode === 'create') {
+      this.productsService.hasProductOutOfBranch(this.getCompanyOid())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (response) => {
+            this.showTransferToggle.set(response.data === true);
+          },
+          error: () => {
+            this.showTransferToggle.set(false);
+          }
+        });
+    }
   }
 
   cancel(): void {
@@ -139,7 +161,8 @@ export class BranchDialogComponent {
         name,
         ubication,
         phoneNumber,
-        companyOid: this.getCompanyOid()
+        companyOid: this.getCompanyOid(),
+        transferProducts: this.form.controls.transferProducts.value
       };
 
       this.branchesService.createBranch(payload).subscribe({
@@ -150,7 +173,13 @@ export class BranchDialogComponent {
         },
         error: (error) => {
           this.isSaving.set(false);
-          this.notifications.error(extractApiErrorMessage(error, this.i18nService.translate('BRANCH_CATALOG.MESSAGES.ERROR_CREATING')));
+          this.notifications.error(
+            extractApiErrorMessage(
+              error,
+              this.i18nService.translate('BRANCH_CATALOG.MESSAGES.ERROR_CREATING'),
+              (key) => this.i18nService.translate(key)
+            )
+          );
         }
       });
       return;
@@ -171,7 +200,13 @@ export class BranchDialogComponent {
       },
       error: (error) => {
         this.isSaving.set(false);
-        this.notifications.error(extractApiErrorMessage(error, this.i18nService.translate('BRANCH_CATALOG.MESSAGES.ERROR_UPDATING')));
+        this.notifications.error(
+          extractApiErrorMessage(
+            error,
+            this.i18nService.translate('BRANCH_CATALOG.MESSAGES.ERROR_UPDATING'),
+            (key) => this.i18nService.translate(key)
+          )
+        );
       }
     });
   }

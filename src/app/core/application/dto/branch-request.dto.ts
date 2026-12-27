@@ -3,6 +3,7 @@ export interface CreateBranchRequest {
   ubication?: string;
   phoneNumber?: string;
   companyOid?: string;
+  transferProducts?: boolean;
 }
 
 export interface UpdateBranchRequest {

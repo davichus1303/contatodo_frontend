@@ -739,7 +739,8 @@
       "PHONE_PLACEHOLDER": "Ej. 987654321",
       "CANCEL": "Cancelar",
       "CREATE": "Crear",
-      "SAVE": "Guardar"
+      "SAVE": "Guardar",
+      "TRANSFER_PRODUCTS": "Asignar todos los productos"
     },
     "DELETE_DIALOG": {
       "TITLE": "Eliminar sucursal",
@@ -989,5 +990,10 @@
     "ERROR_CREATING": "Error al crear la transferencia",
     "ERROR_UPDATING": "Error al actualizar la transferencia",
     "ERROR_DELETING": "Error al eliminar la transferencia"
+  },
+  "COMMON": {
+    "ERRORS": {
+      "DB_NO_TRANSACTIONS": "La base no tolera transacciones"
+    }
   }
 }

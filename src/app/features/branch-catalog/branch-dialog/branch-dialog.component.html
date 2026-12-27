@@ -1,3 +1,5 @@
+<app-loading-overlay [visible]="isSaving()"></app-loading-overlay>
+
 <h2 mat-dialog-title>
   {{ mode === 'create' ? i18nService.translate('BRANCH_CATALOG.DIALOG.CREATE_TITLE') : i18nService.translate('BRANCH_CATALOG.DIALOG.EDIT_TITLE') }}
 </h2>
@@ -21,6 +23,14 @@
       <mat-label>{{ i18nService.translate('BRANCH_CATALOG.DIALOG.PHONE') }}</mat-label>
       <input matInput formControlName="phoneNumber" [placeholder]="i18nService.translate('BRANCH_CATALOG.DIALOG.PHONE_PLACEHOLDER')" />
     </mat-form-field>
+
+    @if (mode === 'create' && showTransferToggle()) {
+      <div class="transfer-products-toggle">
+        <mat-slide-toggle formControlName="transferProducts" color="primary">
+          {{ i18nService.translate('BRANCH_CATALOG.DIALOG.TRANSFER_PRODUCTS') }}
+        </mat-slide-toggle>
+      </div>
+    }
   </form>
 </mat-dialog-content>
 

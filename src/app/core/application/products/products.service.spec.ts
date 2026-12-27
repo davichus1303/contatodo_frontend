@@ -166,6 +166,55 @@ describe('ProductsService', () => {
     expect(product?.name).toBe('Ceviche');
   });
 
+  it('should omit stock and branch filters on code, barcode and name lookups by default', () => {
+    httpMock.get.and.callFake((url: string) =>
+      of({
+        status: 200,
+        message: 'OK',
+        data: url.includes('/name/') ? [rawProduct] : rawProduct
+      })
+    );
+
+    service.getProductByCode('P001', 'company-9').subscribe();
+    service.getProductByBarcode('7501234567890', 'company-9').subscribe();
+    service.getProductsByName('Ceviche', 'company-9', 3).subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/code/P001`, {
+      params: { companyOid: 'company-9', branchOid: undefined, onlyWithStock: undefined }
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/barcode/7501234567890`, {
+      params: { companyOid: 'company-9', branchOid: undefined, onlyWithStock: undefined }
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/name/Ceviche`, {
+      params: { companyOid: 'company-9', branchOid: undefined, onlyWithStock: undefined, limit: '3' }
+    });
+  });
+
+  it('should send onlyWithStock and branchOid when requested by sales', () => {
+    httpMock.get.and.callFake((url: string) =>
+      of({
+        status: 200,
+        message: 'OK',
+        data: url.includes('/name/') ? [rawProduct] : rawProduct
+      })
+    );
+    const options = { onlyWithStock: true, branchOid: 'branch-1' };
+
+    service.getProductByCode('P001', undefined, options).subscribe();
+    service.getProductByBarcode('7501234567890', undefined, options).subscribe();
+    service.getProductsByName('Ceviche', undefined, 3, options).subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/code/P001`, {
+      params: { companyOid: undefined, branchOid: 'branch-1', onlyWithStock: 'true' }
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/barcode/7501234567890`, {
+      params: { companyOid: undefined, branchOid: 'branch-1', onlyWithStock: 'true' }
+    });
+    expect(httpMock.get).toHaveBeenCalledWith(`${PRODUCTS_URL}/name/Ceviche`, {
+      params: { companyOid: undefined, branchOid: 'branch-1', onlyWithStock: 'true', limit: '3' }
+    });
+  });
+
   it('should create a product and map the response', () => {
     const payload: ProductCreatePayload = {
       name: 'Ceviche',
