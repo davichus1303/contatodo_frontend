@@ -1,0 +1,211 @@
+.product-transfers-page {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    p {
+      margin: 0;
+      color: rgba(0, 0, 0, 0.6);
+    }
+
+    .company-selector {
+      min-width: 260px;
+    }
+
+    .actions button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+
+  .date-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+
+    form {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    mat-form-field {
+      width: 200px;
+    }
+
+    .search-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+
+  .pagination-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 16px;
+
+    .page-size-field {
+      width: 160px;
+    }
+
+    .pagination-actions {
+      display: flex;
+      gap: 12px;
+
+      button {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+    }
+  }
+
+  .loading-state,
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: rgba(0, 0, 0, 0.6);
+
+    mat-icon {
+      font-size: 64px;
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    p {
+      margin: 0;
+      font-size: 16px;
+    }
+  }
+
+  .transfers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 20px;
+
+    .transfer-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+
+      .route {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+
+        .route-branch {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          flex: 1;
+
+          strong {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+        }
+
+        .route-arrow {
+          color: rgba(0, 0, 0, 0.45);
+        }
+      }
+
+      .label,
+      .products-label {
+        color: rgba(0, 0, 0, 0.6);
+        font-size: 13px;
+      }
+
+      .product-lines {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .product-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 14px;
+
+        .product-name {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .product-quantity {
+          font-weight: 500;
+        }
+      }
+
+      .product-line.blurred {
+        filter: blur(3px);
+        opacity: 0.55;
+        user-select: none;
+      }
+
+      .more-products {
+        align-self: flex-end;
+        color: rgba(0, 0, 0, 0.55);
+        font-size: 12px;
+      }
+
+      .card-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 16px 16px;
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .product-transfers-page {
+    padding: 16px;
+
+    .page-header {
+      flex-direction: column;
+      align-items: flex-start;
+
+      .actions button {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+
+    .transfers-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

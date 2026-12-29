@@ -20,6 +20,8 @@ describe('toCreateAcquisitionRequest', () => {
       observations: null,
       newProductDescription: null,
       newProductStock: null,
+      barcode: null,
+      branches: [],
       ...overrides
     };
   }
@@ -143,6 +145,34 @@ describe('toCreateAcquisitionRequest', () => {
 
       expect(request.unitOfMeasures).toBeUndefined();
     });
+
+    it('should send the trimmed barcode for new and existing products', () => {
+      const forNewProduct = toCreateAcquisitionRequest(baseModel({
+        isNewProduct: true,
+        barcode: '  7501234567890  '
+      }));
+      expect(forNewProduct.barcode).toBe('7501234567890');
+
+      const forExistingProduct = toCreateAcquisitionRequest(baseModel({
+        isNewProduct: false,
+        barcode: '7501234567890'
+      }));
+      expect(forExistingProduct.barcode).toBe('7501234567890');
+    });
+
+    it('should send the branch distribution without the display name', () => {
+      const request = toCreateAcquisitionRequest(baseModel({
+        branches: [
+          { branchOid: 'branch-1', branchName: 'Centro', quantity: 3 },
+          { branchOid: 'branch-2', branchName: 'Norte', quantity: 2 }
+        ]
+      }));
+
+      expect(request.branches).toEqual([
+        { branchOid: 'branch-1', quantity: 3 },
+        { branchOid: 'branch-2', quantity: 2 }
+      ]);
+    });
   });
 
   describe('when the type does not affect inventory', () => {
@@ -184,6 +214,7 @@ describe('toCreateAcquisitionRequest', () => {
       expect(request.unitOfMeasure).toBe('uom-kg');
       expect(request.unitOfMeasures).toBeUndefined();
       expect(request.packSize).toBeUndefined();
+      expect(request.branches).toBeUndefined();
     });
   });
 

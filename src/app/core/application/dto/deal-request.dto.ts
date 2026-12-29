@@ -2,7 +2,7 @@
  * Payload used to create a deal.
  */
 export interface CreateDealRequest {
-  companyOid: string;
+  companyOid?: string;
   productOid: string;
   unitOfMeasureOid: string;
   price: number;

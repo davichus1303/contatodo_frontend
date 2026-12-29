@@ -1,11 +1,14 @@
 /**
  * Constants for the Acquisitions module.
  */
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
+
 export const ACQUISITIONS_CONSTANTS = {
   MESSAGES: {
     ERROR_LOADING_ACQUISITIONS: 'Error loading acquisitions',
     ERROR_LOADING_PRODUCTS: 'Error loading products',
     ERROR_LOADING_UNITS: 'Error loading units of measure',
+    ERROR_LOADING_BRANCHES: 'Error loading branches',
     ACQUISITION_REGISTERED_SUCCESSFULLY: 'Acquisition registered successfully',
     ERROR_REGISTERING_ACQUISITION: 'Error registering acquisition'
   },
@@ -22,8 +25,14 @@ export const ACQUISITIONS_CONSTANTS = {
     WIDTH: '320px',
     FOCUS_DELAY_MS: 100
   },
-  AUTOCOMPLETE: {
-    MAX_RESULTS: 1000
+  SEARCH: {
+    DEBOUNCE_MS: GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS,
+    MAX_NAME_RESULTS: 5,
+    SCANNED_CODE_MIN_LENGTH: 6
+  },
+  PAGINATION: {
+    DEFAULT_PAGE_SIZE: GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE,
+    PAGE_SIZE_OPTIONS: GENERAL_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS
   },
   NUMBERS: {
     ZERO: 0,

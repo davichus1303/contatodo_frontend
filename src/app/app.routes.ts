@@ -5,8 +5,12 @@ import { NewSaleComponent } from './features/sales/new-sale/new-sale.component';
 import { ProductsComponent } from './features/products/products.component';
 import { AcquisitionsComponent } from './features/acquisitions/acquisitions.component';
 import { NewAcquisitionComponent } from './features/acquisitions/new-acquisition/new-acquisition.component';
+import { ProductTransfersComponent } from './features/product-transfers/product-transfers.component';
+import { ProductTransferFormComponent } from './features/product-transfers/product-transfer-form/product-transfer-form.component';
 import { AcquisitionTypeCatalogComponent } from './features/acquisition-type-catalog/acquisition-type-catalog.component';
 import { UnitOfMeasureCatalogComponent } from './features/unit-of-measure-catalog/unit-of-measure-catalog.component';
+import { BranchCatalogComponent } from './features/branch-catalog/branch-catalog.component';
+import { PaymentMethodCatalogComponent } from './features/payment-method-catalog/payment-method-catalog.component';
 import { DealsCatalogComponent } from './features/deals-catalog/deals-catalog.component';
 import { RolesComponent } from './features/roles/roles.component';
 import { UsersComponent } from './features/users/users.component';
@@ -60,6 +64,24 @@ export const routes: Routes = [
     data: { permission: { moduleLink: '/acquisitions' } }
   },
   {
+    path: 'product-transfer/new',
+    component: ProductTransferFormComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
+  },
+  {
+    path: 'product-transfer/edit/:id',
+    component: ProductTransferFormComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
+  },
+  {
+    path: 'product-transfer',
+    component: ProductTransfersComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/product-transfer' } }
+  },
+  {
     path: 'acquisition-type-catalog',
     component: AcquisitionTypeCatalogComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
@@ -70,6 +92,18 @@ export const routes: Routes = [
     component: UnitOfMeasureCatalogComponent,
     canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
     data: { permission: { moduleLink: '/unit-of-measure-catalog' } }
+  },
+  {
+    path: 'branch',
+    component: BranchCatalogComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/branch' } }
+  },
+  {
+    path: 'payment-method-catalog',
+    component: PaymentMethodCatalogComponent,
+    canActivate: [AuthGuard, FirstLoginGuard, PermissionGuard],
+    data: { permission: { moduleLink: '/payment-method-catalog' } }
   },
   {
     path: 'deals-catalog',

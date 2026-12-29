@@ -17,6 +17,7 @@ export interface RolePermissionPayload {
 export interface CreateRoleRequest {
   name: string;
   permissions: RolePermissionPayload[];
+  companyOid?: string;
 }
 
 /**
@@ -26,4 +27,5 @@ export interface UpdateRoleRequest {
   name?: string;
   permissions?: RolePermissionPayload[];
   isActive?: boolean;
+  companyOid?: string;
 }

@@ -4,9 +4,10 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
-import { Sale } from '@core/domain/models/sale.model';
+import { Sale, SaleProduct } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { formatCurrency as formatCurrencyUtil } from '@shared/utils/format.utils';
+import { formatMoneyValue, formatNumber } from '../sale-pricing.utils';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
@@ -50,5 +51,20 @@ export class SaleDetailDialogComponent {
    */
   formatCurrency(value: number): string {
     return formatCurrencyUtil(value);
+  }
+
+  /**
+   * Returns the promotion label of a product line, when offers apply.
+   *
+   * @param line Sale product line.
+   * @returns Promotion label or an em dash when the product has none.
+   */
+  promotionLabel(line: SaleProduct): string {
+    if (line.promotions.length === 0) {
+      return '—';
+    }
+    return line.promotions
+      .map((promotion) => `${formatNumber(promotion.quantity)} x $${formatMoneyValue(promotion.price)}`)
+      .join(', ');
   }
 }

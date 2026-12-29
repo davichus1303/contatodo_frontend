@@ -1,0 +1,89 @@
+@if (branches().length > 0) {
+  <section class="branch-assignment-section">
+    <h3 class="section-title">{{ i18nService.translate('BRANCH_ASSIGNMENT.TITLE') }}</h3>
+
+    <div class="branch-assignment">
+      <mat-form-field appearance="outline" class="branch-select">
+        <mat-label>{{ i18nService.translate('BRANCH_ASSIGNMENT.SELECT_BRANCH') }}</mat-label>
+        <mat-select
+          [value]="selectedBranchOid()"
+          (selectionChange)="onBranchSelected($event.value)"
+        >
+          @for (branch of selectableBranches(); track branch.id) {
+            <mat-option [value]="branch.id" [disabled]="!branch.isActive">
+              {{ branch.name }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @if (selectedBranchOid()) {
+        <mat-form-field appearance="outline" class="branch-quantity">
+          <mat-label>{{ i18nService.translate('BRANCH_ASSIGNMENT.QUANTITY') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            [min]="minQuantity()"
+            step="1"
+            [value]="branchQuantity() ?? ''"
+            (input)="onBranchQuantityInput($event)"
+          />
+        </mat-form-field>
+
+        <button
+          mat-raised-button
+          color="primary"
+          type="button"
+          class="add-branch-button"
+          [disabled]="!canAddBranch()"
+          (click)="addBranchAssignment()"
+        >
+          <mat-icon>add</mat-icon>
+          <span>{{ i18nService.translate('BRANCH_ASSIGNMENT.ADD') }}</span>
+        </button>
+      }
+    </div>
+
+    @if (assignments().length > 0) {
+      <div class="branch-table-wrapper">
+        <table class="branches-table">
+          <thead>
+            <tr>
+              <th>{{ i18nService.translate('BRANCH_ASSIGNMENT.TABLE_NAME') }}</th>
+              <th>{{ i18nService.translate('BRANCH_ASSIGNMENT.TABLE_QUANTITY') }}</th>
+              <th class="branch-actions-header"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (assignment of assignments(); track assignment.branchOid) {
+              <tr>
+                <td>{{ assignment.branchName }}</td>
+                <td>
+                  <input
+                    class="assignment-quantity"
+                    type="number"
+                    [min]="minQuantity()"
+                    step="1"
+                    [value]="assignment.quantity"
+                    (input)="onAssignmentQuantityChanged(assignment.branchOid, $event)"
+                  />
+                </td>
+                <td class="branch-actions">
+                  <button
+                    mat-icon-button
+                    color="warn"
+                    type="button"
+                    [title]="i18nService.translate('BRANCH_ASSIGNMENT.REMOVE')"
+                    (click)="removeBranchAssignment(assignment.branchOid)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

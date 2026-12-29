@@ -79,6 +79,20 @@
         </mat-select>
       </mat-form-field>
 
+      @if (branches.length > 0) {
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ labels.branchLabel }}</mat-label>
+          <mat-select formControlName="branchOid" [placeholder]="labels.branchPlaceholder">
+            @for (branch of branches; track branch.id) {
+              <mat-option [value]="branch.id">{{ branch.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.branchOid.invalid && form.controls.branchOid.touched) {
+            <mat-error>{{ labels.branchRequired }}</mat-error>
+          }
+        </mat-form-field>
+      }
+
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ labels.passwordLabel }}</mat-label>
         <input

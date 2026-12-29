@@ -121,14 +121,33 @@
     <p>{{ i18nService.translate('sales.selectCompanyPrompt') }}</p>
   </div>
 
-  <div class="empty-state" *ngIf="!isLoading() && filteredSales().length === 0 && (!canSelectCompany || companyOid())">
+  <div class="empty-state" *ngIf="!isLoading() && sales().length === 0 && (!canSelectCompany || companyOid())">
     <mat-icon>receipt_long</mat-icon>
     <p>{{ i18nService.translate('SALES_HISTORY.NO_SALES_FOUND') }}</p>
   </div>
 
+  <div class="pagination-bar" *ngIf="!isLoading() && sales().length > 0 && (!canSelectCompany || companyOid())">
+    <mat-form-field appearance="outline" class="page-size-field">
+      <mat-label>{{ i18nService.translate('GENERAL.ITEMS_PER_PAGE_GENERIC') }}</mat-label>
+      <mat-select [value]="pageSize()" (selectionChange)="onPageSizeChange($event.value)">
+        <mat-option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <div class="pagination-actions">
+      <button mat-stroked-button type="button" [disabled]="!hasPrevious()" (click)="goToPreviousPage()">
+        <mat-icon>chevron_left</mat-icon>
+        <span>{{ i18nService.translate('GENERAL.PREVIOUS_PAGE') }}</span>
+      </button>
+      <button mat-stroked-button type="button" [disabled]="!hasNext()" (click)="goToNextPage()">
+        <span>{{ i18nService.translate('GENERAL.NEXT_PAGE') }}</span>
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </div>
+
   <!-- Sales Cards -->
-  <div class="sales-grid" *ngIf="!isLoading() && filteredSales().length > 0">
-    <mat-card class="sale-card" *ngFor="let sale of filteredSales()">
+  <div class="sales-grid" *ngIf="!isLoading() && sales().length > 0">
+    <mat-card class="sale-card" *ngFor="let sale of sales()">
       <mat-card-content>
         <div class="detail-row">
           <span class="label">{{ i18nService.translate('sales.productCount') }}:</span>

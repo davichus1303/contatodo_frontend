@@ -31,6 +31,7 @@ type UnitOfMeasureFormModel = {
   abrev: FormControl<string>;
   isDivisible: FormControl<boolean>;
   isPack: FormControl<boolean>;
+  isDefault: FormControl<boolean>;
 };
 
 @Component({
@@ -76,7 +77,8 @@ export class UnitOfMeasureDialogComponent {
         validators: [Validators.required, nonBlank()]
       }),
       isDivisible: this.formBuilder.control(this.data.unit?.isDivisible ?? false),
-      isPack: this.formBuilder.control(this.data.unit?.isPack ?? false)
+      isPack: this.formBuilder.control(this.data.unit?.isPack ?? false),
+      isDefault: this.formBuilder.control(this.data.unit?.isDefault ?? false)
     });
   }
 
@@ -137,6 +139,7 @@ export class UnitOfMeasureDialogComponent {
     const abrev = this.form.controls.abrev.value.trim();
     const isDivisible = this.form.controls.isDivisible.value;
     const isPack = this.form.controls.isPack.value;
+    const isDefault = this.form.controls.isDefault.value;
 
     if (this.mode === 'create') {
       const payload: CreateUnitOfMeasureRequest = {
@@ -144,7 +147,8 @@ export class UnitOfMeasureDialogComponent {
         abrev,
         companyOid: this.getCompanyOid(),
         isDivisible,
-        isPack
+        isPack,
+        isDefault
       };
 
       this.unitOfMeasureService.createUnitOfMeasure(payload).subscribe({
@@ -166,7 +170,8 @@ export class UnitOfMeasureDialogComponent {
       name,
       abrev,
       isDivisible,
-      isPack
+      isPack,
+      isDefault
     };
 
     this.unitOfMeasureService.updateUnitOfMeasure(unitId, payload, this.getCompanyOid()).subscribe({

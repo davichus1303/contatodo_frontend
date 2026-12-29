@@ -7,14 +7,9 @@ services:
       - "80:80"
     environment:
       - BACKEND_URL=${BACKEND_URL:?BACKEND_URL is required}
-    networks:
-      - contatodo-network
+      - BACKEND_UPSTREAM=${BACKEND_UPSTREAM:-10.0.0.168:8080}
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-
-networks:
-  contatodo-network:
-    external: true

@@ -1,4 +1,4 @@
-import { mapAcquisitions } from './acquisition.mapper';
+import { mapAcquisitionPage, mapAcquisitions } from './acquisition.mapper';
 
 describe('mapAcquisitions', () => {
   const validAcquisition = {
@@ -38,5 +38,63 @@ describe('mapAcquisitions', () => {
   it('should reject a payload that is not an array', () => {
     expect(mapAcquisitions(null).ok).toBeFalse();
     expect(mapAcquisitions(validAcquisition).ok).toBeFalse();
+  });
+});
+
+describe('mapAcquisitionPage', () => {
+  const validAcquisition = {
+    id: 'a1',
+    productName: 'Arroz',
+    acquisitionType: 'Mercancia',
+    quantity: 5,
+    realCost: 50,
+    unitRealCost: 10,
+    acquisitionDate: '2026-08-21T10:00:00'
+  };
+
+  it('should map a valid cursor page to domain acquisitions and navigation metadata', () => {
+    const result = mapAcquisitionPage({
+      content: [validAcquisition],
+      size: 10,
+      hasNext: true,
+      hasPrevious: false,
+      nextCursor: 'cursor-next',
+      previousCursor: null
+    });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.content.length).toBe(1);
+      expect(result.value.content[0].id).toBe('a1');
+      expect(result.value.size).toBe(10);
+      expect(result.value.hasNext).toBeTrue();
+      expect(result.value.hasPrevious).toBeFalse();
+      expect(result.value.nextCursor).toBe('cursor-next');
+      expect(result.value.previousCursor).toBeNull();
+    }
+  });
+
+  it('should reject a page with invalid navigation metadata', () => {
+    const result = mapAcquisitionPage({
+      content: [validAcquisition],
+      size: 'ten',
+      hasNext: 'yes',
+      hasPrevious: false,
+      nextCursor: 42,
+      previousCursor: null
+    });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      const fields = result.error.map((error) => error.field);
+      expect(fields).toContain('size');
+      expect(fields).toContain('hasNext');
+      expect(fields).toContain('nextCursor');
+    }
+  });
+
+  it('should reject a payload that is not an object', () => {
+    expect(mapAcquisitionPage(null).ok).toBeFalse();
+    expect(mapAcquisitionPage([validAcquisition]).ok).toBeFalse();
   });
 });

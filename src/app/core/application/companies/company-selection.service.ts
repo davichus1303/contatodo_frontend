@@ -3,12 +3,12 @@ import { STORAGE_PORT } from '../ports/storage.port';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 
 /**
- * Company selection shared by the sales and products pages.
+ * Company selection shared by every company-scoped page.
  *
- * The owning company picked on any of the sales or products pages is inherited
- * by the others for the duration of the session, so navigating between them
- * keeps the same company scoping. A `null` value means no company has been
- * chosen yet: a root session must pick one before any scoped query can run.
+ * The owning company picked on any of those pages is inherited by the others
+ * for the duration of the session, so navigating between them keeps the same
+ * company scoping. A `null` value means no company has been chosen yet: a root
+ * session must pick one before any scoped query can run.
  *
  * The choice is persisted because the backend rejects any company scoped read
  * or write that cannot resolve one. Losing it on every reload would force a

@@ -12,6 +12,7 @@ import { I18nService } from '@core/i18n/i18n.service';
 
 export interface AcquisitionTypeDeleteDialogData {
   acquisitionType?: AcquisitionType;
+  companyOid?: string | null;
   title?: string;
   message?: string;
   confirmText?: string;
@@ -78,7 +79,10 @@ export class AcquisitionTypeDeleteDialogComponent {
     }
 
     this.isDeleting.set(true);
-    this.acquisitionTypeService.deleteAcquisitionType(this.data.acquisitionType.id).subscribe({
+    this.acquisitionTypeService.deleteAcquisitionType(
+      this.data.acquisitionType.id,
+      this.data.companyOid ?? undefined
+    ).subscribe({
       next: (response: ApiResponse<AcquisitionType>) => {
         this.isDeleting.set(false);
         this.notifications.success(response.message);

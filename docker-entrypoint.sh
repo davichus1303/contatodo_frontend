@@ -3,6 +3,7 @@ set -e
 
 echo "Starting entrypoint script..."
 echo "BACKEND_URL: ${BACKEND_URL:-not set}"
+echo "BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-10.0.0.168:8080}"
 
 # Generate runtime environment configuration
 ENV_FILE="/usr/share/nginx/html/assets/env.js"
@@ -22,6 +23,12 @@ echo "File contents:"
 cat "$ENV_FILE"
 echo "File permissions:"
 ls -la "$ENV_FILE"
+
+# Configure nginx upstream for split-instance deployment
+NGINX_CONF="/etc/nginx/conf.d/default.conf"
+BACKEND_UPSTREAM_VALUE="${BACKEND_UPSTREAM:-10.0.0.168:8080}"
+echo "Configuring nginx upstream: $BACKEND_UPSTREAM_VALUE"
+sed -i "s|__BACKEND_UPSTREAM__|${BACKEND_UPSTREAM_VALUE}|g" "$NGINX_CONF"
 
 # Start Nginx
 echo "Starting Nginx..."

@@ -2,6 +2,7 @@ export interface CreateAcquisitionTypeRequest {
   name: string;
   description?: string;
   affectsInventory?: boolean;
+  companyOid?: string;
 }
 
 export interface UpdateAcquisitionTypeRequest {
@@ -9,4 +10,5 @@ export interface UpdateAcquisitionTypeRequest {
   description?: string;
   isActive?: boolean;
   affectsInventory?: boolean;
+  companyOid?: string;
 }

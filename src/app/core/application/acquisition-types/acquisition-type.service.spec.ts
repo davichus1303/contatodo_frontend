@@ -47,7 +47,7 @@ describe('AcquisitionTypeService', () => {
     let types: AcquisitionType[] = [];
     service.getAcquisitionTypes().subscribe((response) => (types = response.data));
 
-    expect(httpMock.get).toHaveBeenCalledWith(ACQUISITION_TYPES_URL);
+    expect(httpMock.get).toHaveBeenCalledWith(ACQUISITION_TYPES_URL, {});
     expect(types[0].id).toBe('t1');
     expect(types[0].name).toBe('Mercancia');
   });
@@ -57,7 +57,21 @@ describe('AcquisitionTypeService', () => {
 
     service.getAllNotDeletedAcquisitionTypes().subscribe();
 
-    expect(httpMock.get).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/admin/all`);
+    expect(httpMock.get).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/admin/all`, {});
+  });
+
+  it('should forward the company parameter on catalog reads and delete', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [] }));
+    httpMock.delete.and.returnValue(of({ status: 200, message: 'OK', data: rawType }));
+
+    service.getAcquisitionTypes('company-1').subscribe();
+    service.getAllNotDeletedAcquisitionTypes('company-1').subscribe();
+    service.deleteAcquisitionType('t1', 'company-1').subscribe();
+
+    const expected = { params: { companyOid: 'company-1' } };
+    expect(httpMock.get).toHaveBeenCalledWith(ACQUISITION_TYPES_URL, expected);
+    expect(httpMock.get).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/admin/all`, expected);
+    expect(httpMock.delete).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/t1`, expected);
   });
 
   it('should emit through the error channel when a type violates the contract', () => {
@@ -95,7 +109,7 @@ describe('AcquisitionTypeService', () => {
     let type: AcquisitionType | undefined;
     service.deleteAcquisitionType('t1').subscribe((response) => (type = response.data));
 
-    expect(httpMock.delete).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/t1`);
+    expect(httpMock.delete).toHaveBeenCalledWith(`${ACQUISITION_TYPES_URL}/t1`, {});
     expect(type?.id).toBe('t1');
   });
 });

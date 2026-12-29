@@ -32,6 +32,45 @@ export interface Acquisition {
 }
 
 /**
+ * Aggregated totals of the acquisitions page.
+ *
+ * <p>Every value is computed by the backend for the same company and date
+ * range used to load the list, so the totals stay correct across pages.</p>
+ */
+export interface AcquisitionSummary {
+  readonly totalInvestment: number;
+  readonly totalExpenses: number;
+}
+
+/**
+ * Builds a validated {@link AcquisitionSummary} from raw transport data.
+ *
+ * @param raw Raw payload, typically the API response body.
+ * @returns Successful result with the summary, or every violation found.
+ */
+export function createAcquisitionSummary(raw: unknown): Result<AcquisitionSummary, readonly DomainError[]> {
+  if (!isRecord(raw)) {
+    return err([domainError('acquisitionSummary', 'Acquisition summary payload must be an object.')]);
+  }
+
+  const errors: DomainError[] = [];
+  for (const field of ['totalInvestment', 'totalExpenses'] as const) {
+    if (!isFiniteNumber(raw[field])) {
+      errors.push(domainError(field, `Acquisition summary ${field} must be a finite number.`));
+    }
+  }
+
+  if (errors.length > 0) {
+    return err(errors);
+  }
+
+  return ok({
+    totalInvestment: raw['totalInvestment'] as number,
+    totalExpenses: raw['totalExpenses'] as number
+  });
+}
+
+/**
  * Builds a validated {@link Acquisition} from raw transport data.
  *
  * Load-bearing invariants are enforced: the payload must be an object, `id`,

@@ -53,7 +53,7 @@ describe('DealsCatalogComponent', () => {
       data: [{ id: 'product-1', name: 'Product 1', description: '', unitOfMeasures: ['uom-1'], stock: 1, code: 'P1', realCost: 1, unitRealCost: 1, unitPublicCost: 2, isActive: true }]
     }));
     unitOfMeasureCatalogSpy.getHistoricalUnits.and.returnValue(of([
-      { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false }
+      { id: 'uom-1', name: 'Unit', abrev: 'u', isActive: true, isDeleted: false, isDivisible: false, isPack: false, isDefault: false }
     ]));
     companiesServiceSpy.getActiveCompanies.and.returnValue(of({ status: 200, message: 'OK', data: [] }));
 

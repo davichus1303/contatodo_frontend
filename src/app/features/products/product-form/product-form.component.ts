@@ -6,13 +6,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatIconModule } from '@angular/material/icon';
-import { Product } from '@core/domain/models/product.model';
-import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '@core/domain/models/product.model';
+import { Product, ProductBranch } from '@core/domain/models/product.model';
+import { PRODUCT_BARCODE_MAX_LENGTH, PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH } from '@core/domain/models/product.model';
 import { UnitOfMeasure } from '@core/domain/models/unit-of-measure.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { ProductFormPayload } from '@core/application/dto/product-request.dto';
 import { UnitOfMeasureCatalogService } from '@core/application/unit-of-measures/unit-of-measure-catalog.service';
 import { UnitOfMeasureSelectComponent } from '@shared/components/unit-of-measure-select/unit-of-measure-select.component';
+import { BranchAssignmentComponent } from '@shared/components/branch-assignment/branch-assignment.component';
 import { I18nService } from '@core/i18n/i18n.service';
 
 @Component({
@@ -25,8 +26,8 @@ import { I18nService } from '@core/i18n/i18n.service';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatIconModule,
-    UnitOfMeasureSelectComponent
+    UnitOfMeasureSelectComponent,
+    BranchAssignmentComponent
   ],
   templateUrl: './product-form.component.html',
   styleUrls: ['./product-form.component.scss'],
@@ -42,6 +43,59 @@ export class ProductFormComponent implements OnInit, OnChanges {
   readonly isEditMode = signal<boolean>(false);
   readonly units = signal<readonly UnitOfMeasure[]>([]);
   readonly selectedUnitOids = signal<readonly string[]>([]);
+  readonly branchAssignments = signal<readonly ProductBranch[]>([]);
+  readonly hasBranchAssignments = computed(() => this.branchAssignments().length > 0);
+  private readonly hadInitialBranchAssignments = signal<boolean>(false);
+
+  /**
+   * Whether the stock is derived from the branch assignment table.
+   *
+   * <p>Once a product already had assignments, removing all of them keeps the
+   * stock under the table control so it collapses to zero and the backend can
+   * clear the branches without a stock mismatch.</p>
+   */
+  readonly isStockManagedByBranches = computed(
+    () => this.hasBranchAssignments() || this.hadInitialBranchAssignments()
+  );
+
+  readonly branchCatalog = signal<readonly Branch[]>([]);
+
+  /**
+   * Branches loaded by the container when the dialog opens.
+   *
+   * @param branches Non-deleted branches of the resolved company.
+   */
+  @Input() set availableBranches(branches: readonly Branch[] | null | undefined) {
+    this.branchCatalog.set(branches ?? []);
+  }
+
+  /**
+   * Whether there are branches available.
+   *
+   * <p>The table is required if there are branches available.</p>
+   */
+  hasBranches(): boolean {
+    return this.branchCatalog().length > 0;
+  }
+
+  /**
+   * Whether there is at least one branch available.
+   */
+  hasOneOrMoreBranchesForSave(): boolean {
+    return this.branchAssignments().length > 0;
+  }
+
+  /**
+   * Whether the branch is required.
+   *
+   * <p>The branch is required if there are branches available and no branches have been saved.</p>
+   */
+  isBranchRequired(): boolean {
+    if (this.hasBranches() && !this.hasOneOrMoreBranchesForSave()) {
+      return true;
+    }
+    return false;
+  }
 
   /**
    * Whether the current selection includes a unit flagged as a pack.
@@ -62,6 +116,7 @@ export class ProductFormComponent implements OnInit, OnChanges {
     product?: Product | null;
     isEdit?: boolean;
     companyOid?: string;
+    branches?: readonly Branch[];
   } | null;
 
   constructor(
@@ -89,14 +144,17 @@ export class ProductFormComponent implements OnInit, OnChanges {
     this.product = this.dialogData.product ?? this.product;
     this.isEdit = this.dialogData.isEdit ?? this.isEdit;
     this.companyOid = this.dialogData.companyOid ?? this.companyOid;
+    this.availableBranches = this.dialogData.branches ?? this.branchCatalog();
   }
 
   private buildForm(): void {
     this.isEditMode.set(this.isEdit);
+    this.restoreBranchAssignments();
     const unitValidators = this.isEdit ? [] : [Validators.required];
     const form = this.formBuilder.group({
       name: [this.product?.name ?? '', [Validators.required, Validators.maxLength(PRODUCT_NAME_MAX_LENGTH)]],
       description: [this.product?.description ?? '', [Validators.required, Validators.maxLength(PRODUCT_DESCRIPTION_MAX_LENGTH)]],
+      barcode: [this.product?.barcode ?? '', [Validators.maxLength(PRODUCT_BARCODE_MAX_LENGTH)]],
       unitOfMeasures: [this.product?.unitOfMeasures ?? [], unitValidators],
       packSize: [this.product?.packSize ?? null],
       stock: [this.product?.stock ?? 0, [Validators.required, Validators.min(0)]],
@@ -110,6 +168,57 @@ export class ProductFormComponent implements OnInit, OnChanges {
     form.controls['unitOfMeasures'].valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.syncPackSizeState(form));
+  }
+
+
+
+  /**
+   * Restore branch assignments from the product being edited.
+   */
+  private restoreBranchAssignments(): void {
+    const assignments = this.product?.branches ?? [];
+    this.hadInitialBranchAssignments.set(assignments.length > 0);
+    this.branchAssignments.set(
+      assignments.map((branch) => ({
+        branchOid: branch.branchOid,
+        branchName: branch.branchName,
+        quantity: branch.quantity
+      }))
+    );
+  }
+
+  /**
+   * Applies the assignments emitted by the shared branch table.
+   *
+   * <p>The total stock stays derived from the table whenever the shared
+   * component reports a change, so the stock control never drifts from the
+   * branch breakdown.</p>
+   *
+   * @param assignments Branch assignments produced by the shared component.
+   */
+  onBranchAssignmentsChange(assignments: readonly ProductBranch[]): void {
+    this.branchAssignments.set(assignments);
+    this.syncStockWithAssignments();
+  }
+
+  /**
+   * Keeps the total stock equal to the sum of the branch quantities.
+   *
+   * <p>The backend rejects branch assignments whose quantities do not add up
+   * to the product stock, so the total is derived from the table whenever a
+   * branch is added, changed or removed.</p>
+   */
+  private syncStockWithAssignments(): void {
+    const form = this.form();
+    if (!form) {
+      return;
+    }
+
+    const total = this.branchAssignments().reduce(
+      (sum, assignment) => sum + assignment.quantity,
+      0
+    );
+    form.controls['stock'].setValue(total);
   }
 
   /**
@@ -160,6 +269,7 @@ export class ProductFormComponent implements OnInit, OnChanges {
     const payload: ProductFormPayload = {
       name: form.value.name,
       description: form.value.description,
+      barcode: (form.value.barcode ?? '').trim(),
       unitOfMeasures: [...(form.value.unitOfMeasures ?? [])],
       stock: Number(form.value.stock),
       realCost: Number(form.value.realCost),
@@ -171,7 +281,43 @@ export class ProductFormComponent implements OnInit, OnChanges {
       payload.packSize = Number(form.value.packSize);
     }
 
+    if (this.shouldIncludeBranches()) {
+      payload.branches = this.branchAssignments().map((assignment) => ({
+        branchOid: assignment.branchOid,
+        quantity: assignment.quantity
+      }));
+    }
+
     this.formSubmit.emit(payload);
+  }
+
+  /**
+   * Sets the unit real cost based on the real cost and stock.
+   */
+  setUnitRealCost(): void {
+    const form = this.form();
+    const realCost = form?.value.realCost;
+    const stock = form?.value.stock;
+    if (form && realCost && stock) {
+      form.controls['unitRealCost'].setValue(realCost / stock);
+    }
+  }
+
+  /**
+   * Whether the payload must carry branch assignments.
+   *
+   * <p>New products without assignments keep the legacy payload untouched.
+   * An edited product that already had assignments sends an empty list when
+   * all of them were removed, so the backend clears them.</p>
+   *
+   * @returns True when the `branches` field must be included.
+   */
+  private shouldIncludeBranches(): boolean {
+    return this.branchAssignments().length > 0 || (this.isEdit && this.hadInitialBranchAssignments());
+  }
+
+  isAddBranchesIsRequired(): boolean {
+    return this.isEdit && this.hadInitialBranchAssignments();
   }
 
   cancel(): void {
@@ -180,6 +326,16 @@ export class ProductFormComponent implements OnInit, OnChanges {
 
   get formGroup(): FormGroup | null {
     return this.form();
+  }
+
+  /**
+   * Whether the pack size control shows a validation error.
+   *
+   * @returns True when the control is invalid and already touched.
+   */
+  isPackSizeInvalid(): boolean {
+    const packSize = this.form()?.controls['packSize'];
+    return !!packSize && packSize.invalid && packSize.touched;
   }
 
   get title(): string {

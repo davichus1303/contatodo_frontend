@@ -1,0 +1,22 @@
+.payment-method-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 300px;
+  padding-top: 8px;
+
+  .full-width {
+    width: 100%;
+  }
+}
+
+mat-dialog-actions {
+  button {
+    min-width: 100px;
+  }
+
+  mat-spinner {
+    display: inline-block;
+    margin-right: 8px;
+  }
+}

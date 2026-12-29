@@ -4,6 +4,7 @@ export interface CreateUnitOfMeasureRequest {
   companyOid?: string;
   isDivisible?: boolean;
   isPack?: boolean;
+  isDefault?: boolean;
 }
 
 export interface UpdateUnitOfMeasureRequest {
@@ -13,4 +14,5 @@ export interface UpdateUnitOfMeasureRequest {
   isDeleted?: boolean;
   isDivisible?: boolean;
   isPack?: boolean;
+  isDefault?: boolean;
 }

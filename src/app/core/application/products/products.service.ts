@@ -5,11 +5,22 @@ import { ApiResponse } from '../ports/api-response.interface';
 import { createProduct, Product } from '../../domain/models/product.model';
 import { DomainError } from '../../domain/errors/domain-error';
 import { Result } from '../../domain/result';
-import { mapProducts } from './product.mapper';
+import { mapProductPage, mapProducts } from './product.mapper';
 import { PRODUCTS_URL } from '../../config/api-routes.constants';
+import { ProductPage, ProductPageQuery } from '../dto/product-page.dto';
 import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { AuthService } from '../../auth/auth.service';
 import { ProductCreatePayload, ProductUpdatePayload } from '../dto/product-request.dto';
+
+/**
+ * Optional filters for operational product lookups (code, barcode, name).
+ */
+export interface ProductLookupOptions {
+  /** Exclude products whose stock is not greater than zero (used by sales). */
+  readonly onlyWithStock?: boolean;
+  /** Scope the stock availability check to a specific branch. */
+  readonly branchOid?: string;
+}
 
 /**
  * Use cases for the product catalog (list, detail, create, update).
@@ -43,6 +54,43 @@ export class ProductsService {
           return this.withMappedData(response, mapProducts(response.data));
         })
       );
+  }
+
+  /**
+   * Retrieves one page of products with an optional name filter and sorting.
+   *
+   * <p>The company scope behaves like {@link getAllProducts}: it only takes
+   * effect for sessions without a company claim, so the parameter is omitted
+   * when absent.</p>
+   *
+   * @param query Page query with filters, sorting and pagination.
+   * @returns Observable with API response containing the requested page.
+   */
+  getProductsPage(query: ProductPageQuery): Observable<ApiResponse<ProductPage>> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/page`, {
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
+          name: query.name,
+          sortBy: query.sortBy,
+          sortDirection: query.sortDirection,
+          page: String(query.page),
+          size: String(query.size)
+        }
+      })
+      .pipe(map((response) => this.withMappedData(response, mapProductPage(response.data))));
+  }
+
+  /**
+   * Checks whether the company has products without branch assignments.
+   *
+   * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @returns Observable with API response containing true when at least one product has no branches.
+   */
+  hasProductOutOfBranch(companyOid?: string): Observable<ApiResponse<boolean>> {
+    return this.http.get<ApiResponse<boolean>>(`${this.apiUrl}/has-product-out-of-branch`, {
+      params: { [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid }
+    });
   }
 
   /**
@@ -91,12 +139,19 @@ export class ProductsService {
    *
    * @param barcode Manufacturer barcode.
    * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @param options Optional stock and branch filters; sales passes `onlyWithStock: true`.
    * @returns Observable with API response containing the product.
    */
-  getProductByBarcode(barcode: string, companyOid?: string): Observable<ApiResponse<Product>> {
+  getProductByBarcode(
+    barcode: string,
+    companyOid?: string,
+    options?: ProductLookupOptions
+  ): Observable<ApiResponse<Product>> {
     const encoded = encodeURIComponent(barcode);
     return this.http
-      .get<ApiResponse<unknown>>(`${this.apiUrl}/barcode/${encoded}`, this.companyOptions(companyOid))
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/barcode/${encoded}`, {
+        params: this.lookupParams(companyOid, options)
+      })
       .pipe(map((response) => this.withMappedData(response, createProduct(response.data))));
   }
 
@@ -105,12 +160,19 @@ export class ProductsService {
    *
    * @param code Product code.
    * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @param options Optional stock and branch filters; sales passes `onlyWithStock: true`.
    * @returns Observable with API response containing the product.
    */
-  getProductByCode(code: string, companyOid?: string): Observable<ApiResponse<Product>> {
+  getProductByCode(
+    code: string,
+    companyOid?: string,
+    options?: ProductLookupOptions
+  ): Observable<ApiResponse<Product>> {
     const encoded = encodeURIComponent(code);
     return this.http
-      .get<ApiResponse<unknown>>(`${this.apiUrl}/code/${encoded}`, this.companyOptions(companyOid))
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/code/${encoded}`, {
+        params: this.lookupParams(companyOid, options)
+      })
       .pipe(map((response) => this.withMappedData(response, createProduct(response.data))));
   }
 
@@ -119,12 +181,24 @@ export class ProductsService {
    *
    * @param name Search term.
    * @param companyOid Owning company identifier, or undefined to use the session company.
+   * @param limit Optional maximum number of results, omitted to return every match.
+   * @param options Optional stock and branch filters; sales passes `onlyWithStock: true`.
    * @returns Observable with API response containing the matching products.
    */
-  getProductsByName(name: string, companyOid?: string): Observable<ApiResponse<Product[]>> {
+  getProductsByName(
+    name: string,
+    companyOid?: string,
+    limit?: number,
+    options?: ProductLookupOptions
+  ): Observable<ApiResponse<Product[]>> {
     const encoded = encodeURIComponent(name);
     return this.http
-      .get<ApiResponse<unknown>>(`${this.apiUrl}/name/${encoded}`, this.companyOptions(companyOid))
+      .get<ApiResponse<unknown>>(`${this.apiUrl}/name/${encoded}`, {
+        params: {
+          ...this.lookupParams(companyOid, options),
+          limit: limit === undefined ? undefined : String(limit)
+        }
+      })
       .pipe(map((response) => this.withMappedData(response, mapProducts(response.data))));
   }
 
@@ -154,6 +228,27 @@ export class ProductsService {
   }
 
   /**
+   * Builds the query parameters shared by the operational product lookups.
+   *
+   * <p>Optional stock and branch filters are omitted when absent so other
+   * modules keep receiving every product of the company.</p>
+   *
+   * @param companyOid Owning company, or undefined to use the session company.
+   * @param options Optional stock and branch filters.
+   * @returns Query parameters for the lookup request.
+   */
+  private lookupParams(
+    companyOid?: string,
+    options?: ProductLookupOptions
+  ): { [key: string]: string | undefined } {
+    return {
+      [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+      branchOid: options?.branchOid,
+      onlyWithStock: options?.onlyWithStock ? 'true' : undefined
+    };
+  }
+
+  /**
    * Replaces the raw transport `data` with its validated domain value.
    *
    * Fail-fast: a contract violation is rethrown through the observable error
@@ -163,10 +258,6 @@ export class ProductsService {
    * @param mapped Result of mapping {@link ApiResponse.data}.
    * @returns API response whose `data` is the domain value.
    */
-  private companyOptions(companyOid?: string): { params: { [key: string]: string | undefined } } {
-    return { params: { [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid } };
-  }
-
   private withMappedData<T>(
     response: ApiResponse<unknown>,
     mapped: Result<T, readonly DomainError[]>

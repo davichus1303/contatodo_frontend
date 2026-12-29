@@ -24,9 +24,9 @@ describe('SaleDialogComponent', () => {
   let httpTesting: HttpTestingController;
 
   const sampleUnits: UnitOfMeasure[] = [
-    { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
-    { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false },
-    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true }
+    { id: 'uom-kg', name: 'Kilogramo', abrev: 'kg', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false },
+    { id: 'uom-lt', name: 'Litro', abrev: 'lt', isActive: true, isDeleted: false, isDivisible: true, isPack: false, isDefault: false },
+    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false }
   ];
 
   const product: Product = {
@@ -90,8 +90,8 @@ describe('SaleDialogComponent', () => {
   };
 
   const packOnlyUnits: UnitOfMeasure[] = [
-    { id: 'uom-caja', name: 'Caja', abrev: 'cja', isActive: true, isDeleted: false, isDivisible: false, isPack: true },
-    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true }
+    { id: 'uom-caja', name: 'Caja', abrev: 'cja', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false },
+    { id: 'uom-doc', name: 'Docena', abrev: 'doc', isActive: true, isDeleted: false, isDivisible: false, isPack: true, isDefault: false }
   ];
 
   const packOnlyProduct: Product = {
@@ -253,6 +253,16 @@ describe('SaleDialogComponent', () => {
       'uom-lt'
     ]);
     expect(component.saleForm.get('unitOfMeasureOid')?.value).toBeNull();
+  });
+
+  it('should preselect the company default unit when the product has no units', () => {
+    const unitsWithDefault: UnitOfMeasure[] = sampleUnits.map(unit => ({
+      ...unit,
+      isDefault: unit.id === 'uom-lt'
+    }));
+    build({ product: noUnitsProduct, companyOid: 'company-9' }, unitsWithDefault);
+
+    expect(component.saleForm.get('unitOfMeasureOid')?.value).toBe('uom-lt');
   });
 
   it('should not preselect a unit when the product units cannot be resolved', () => {

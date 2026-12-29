@@ -41,6 +41,8 @@ describe('UsersComponent', () => {
       createdDate: '2026-01-01',
       updatedDate: '2026-01-01',
       active: true,
+      branchOid: 'b1',
+      branch: { oid: 'b1', name: 'Matriz' },
       role: {
         id: 'r1',
         name: 'Admin',
@@ -161,6 +163,15 @@ describe('UsersComponent', () => {
   it('should use the localized placeholder when a user has no phone number', () => {
     expect(component.getPhoneNumber(component.users[1])).toBe('USERS.NO_PHONE');
     expect(translateSpy).toHaveBeenCalledWith('USERS.NO_PHONE');
+  });
+
+  it('should show the branch name on a card', () => {
+    expect(component.getBranchName(component.users[0])).toBe('Matriz');
+  });
+
+  it('should use the localized placeholder when a user has no branch', () => {
+    expect(component.getBranchName(component.users[1])).toBe('USERS.NO_BRANCH');
+    expect(translateSpy).toHaveBeenCalledWith('USERS.NO_BRANCH');
   });
 
   it('should filter users by the search term across name, email and username', () => {

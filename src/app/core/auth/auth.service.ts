@@ -100,6 +100,27 @@ export class AuthService {
   }
 
   /**
+   * Returns the branch identifier carried by the session token.
+   *
+   * The backend only emits the claim when the authenticated user has a branch
+   * assigned, so a missing or invalid token resolves to `null`.
+   *
+   * @returns Branch identifier from the JWT, or null when the session has none.
+   */
+  getBranchOid(): string | null {
+    const token = this.getToken();
+    if (!token) {
+      return null;
+    }
+    try {
+      const claims = parseJwtClaims(decodeJwtPayload(token));
+      return claims.ok ? claims.value.branchOid ?? null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Checks whether the authenticated user must complete the first-login
    * password change flow.
    *

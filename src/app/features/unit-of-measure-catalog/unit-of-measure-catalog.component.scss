@@ -95,6 +95,14 @@
             flex: 1;
           }
 
+          .badges {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+          }
+
           .status-badge {
             padding: 4px 12px;
             border-radius: 16px;
@@ -110,6 +118,11 @@
             &.inactive {
               background-color: #fff3e0;
               color: #ef6c00;
+            }
+
+            &.default {
+              background-color: #e3f2fd;
+              color: #1565c0;
             }
           }
         }

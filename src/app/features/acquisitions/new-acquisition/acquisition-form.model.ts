@@ -1,4 +1,4 @@
-import { Product } from '@core/domain/models/product.model';
+import { Product, ProductBranch } from '@core/domain/models/product.model';
 
 /**
  * View model emitted by {@link AcquisitionFormComponent} when the user saves.
@@ -15,7 +15,7 @@ export interface AcquisitionFormModel {
   readonly isNewProduct: boolean;
   /** True when the selected acquisition type affects inventory. */
   readonly affectsInventory: boolean;
-  /** Units declared by a brand-new product, or the acquisition unit used to backfill an existing product that declares none; empty otherwise. */
+  /** Acquisition unit declared by a brand-new product, or used to backfill an existing product that declares none; empty otherwise. */
   readonly unitOfMeasures: readonly string[];
   /** Unit used to register the acquisition. */
   readonly unitOfMeasure: string | null;
@@ -29,4 +29,8 @@ export interface AcquisitionFormModel {
   readonly observations: string | null;
   readonly newProductDescription: string | null;
   readonly newProductStock: number | null;
+  /** Manufacturer barcode of the product; editable for new and existing products. */
+  readonly barcode: string | null;
+  /** Branch distribution of the acquired quantity, empty when the section does not apply. */
+  readonly branches: readonly ProductBranch[];
 }

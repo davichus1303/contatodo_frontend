@@ -35,6 +35,33 @@ describe('createUnitOfMeasure', () => {
     }
   });
 
+  it('should preserve the default flag', () => {
+    const result = createUnitOfMeasure({ ...validUnit, isDefault: true });
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.isDefault).toBeTrue();
+    }
+  });
+
+  it('should default the default flag to false when absent', () => {
+    const result = createUnitOfMeasure(validUnit);
+
+    expect(result.ok).toBeTrue();
+    if (result.ok) {
+      expect(result.value.isDefault).toBeFalse();
+    }
+  });
+
+  it('should reject a non-boolean default flag', () => {
+    const result = createUnitOfMeasure({ ...validUnit, isDefault: 'yes' });
+
+    expect(result.ok).toBeFalse();
+    if (!result.ok) {
+      expect(result.error.map((currentError) => currentError.field)).toContain('isDefault');
+    }
+  });
+
   it('should reject a non-boolean pack flag', () => {
     const result = createUnitOfMeasure({ ...validUnit, isPack: 'yes' });
 

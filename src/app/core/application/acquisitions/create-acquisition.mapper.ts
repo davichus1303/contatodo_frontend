@@ -50,6 +50,9 @@ export function toCreateAcquisitionRequest(
     if (model.unitOfMeasures.length > 0) {
       request.unitOfMeasures = [...model.unitOfMeasures];
     }
+    if (model.barcode) {
+      request.barcode = model.barcode.trim();
+    }
     if (model.isNewProduct) {
       if (model.newProductDescription) {
         request.description = model.newProductDescription;
@@ -57,6 +60,12 @@ export function toCreateAcquisitionRequest(
       if (model.packSize != null) {
         request.packSize = model.packSize;
       }
+    }
+    if (model.branches.length > 0) {
+      request.branches = model.branches.map((branch) => ({
+        branchOid: branch.branchOid,
+        quantity: branch.quantity
+      }));
     }
   } else {
     if (model.productSearchRaw && typeof model.productSearchRaw === 'string') {
