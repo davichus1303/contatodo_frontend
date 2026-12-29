@@ -77,7 +77,9 @@ export interface SaleLineDraft {
  * is added immediately, while a name match offers the closest products for the
  * operator to pick. The quantity field only affects the next product added;
  * adding an already present product increases its quantity and recalculates
- * the partial price, applying the best offer tier reached.</p>
+ * the partial price, applying the best offer tier reached. Each line's arrows
+ * step its quantity up or down with the same recalculation, removing the line
+ * when its quantity reaches zero.</p>
  */
 @Component({
   selector: 'app-new-sale',
@@ -511,6 +513,57 @@ export class NewSaleComponent implements OnInit, AfterViewInit {
         // This intentionally overwrites manual edits made before adding a product.
         this.redistributePaymentAmounts();
       });
+  }
+
+  /**
+   * Increases a sale line quantity by one step.
+   *
+   * <p>Partial price, applied offer tier and payment amounts are recalculated
+   * the same way as when adding units of an already present product.</p>
+   *
+   * @param productOid Identifier of the product whose line is increased.
+   */
+  increaseQuantity(productOid: string): void {
+    this.changeLineQuantity(productOid, SALES_CONSTANTS.QUANTITY.STEP);
+  }
+
+  /**
+   * Decreases a sale line quantity by one step.
+   *
+   * <p>Partial price, applied offer tier and payment amounts are recalculated.
+   * Reaching zero removes the product from the sale.</p>
+   *
+   * @param productOid Identifier of the product whose line is decreased.
+   */
+  decreaseQuantity(productOid: string): void {
+    this.changeLineQuantity(productOid, -SALES_CONSTANTS.QUANTITY.STEP);
+  }
+
+  /**
+   * Applies a quantity delta to a line and synchronizes derived sale state.
+   *
+   * @param productOid Identifier of the target product.
+   * @param delta Quantity variation to apply.
+   */
+  private changeLineQuantity(productOid: string, delta: number): void {
+    const current = this.lines().find((line) => line.product.id === productOid);
+
+    if (!current || this.isSaving()) {
+      return;
+    }
+
+    const nextQuantity = current.quantity + delta;
+    const nextLines =
+      nextQuantity <= SALES_CONSTANTS.QUANTITY.REMOVE_AT
+        ? this.lines().filter((line) => line.product.id !== productOid)
+        : this.lines().map((line) =>
+            line.product.id === productOid
+              ? this.buildLine(line.product, nextQuantity, line.offers)
+              : line
+          );
+
+    this.lines.set(nextLines);
+    this.redistributePaymentAmounts();
   }
 
   /**

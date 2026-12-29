@@ -107,6 +107,18 @@
     background-color: #f5f5f5;
     font-weight: 600;
   }
+
+  .quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    .quantity-value {
+      min-width: 24px;
+      text-align: center;
+      font-weight: 500;
+    }
+  }
 }
 
 .empty-sale {
