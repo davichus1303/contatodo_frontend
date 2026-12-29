@@ -18,6 +18,11 @@ export const SALES_CONSTANTS = {
   OFFERS: {
     TIER_SEPARATOR: ' · '
   },
+  // Sale line quantity stepper behavior
+  QUANTITY: {
+    STEP: 1,
+    REMOVE_AT: 0
+  },
   // Sale domain model invariants backed by the transport payload contract.
   // The backend reports the owning user under `byUserOid`, tolerating the
   // legacy `userOid` alias on reads.

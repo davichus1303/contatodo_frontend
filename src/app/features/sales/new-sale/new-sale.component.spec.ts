@@ -9,6 +9,7 @@ import { ADAPTER_PROVIDERS } from '@core/adapters/adapters.providers';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { SalesService } from '@core/application/sales/sales.service';
+import { DealsService } from '@core/application/deals/deals.service';
 import { Deal } from '@core/domain/models/deal.model';
 import { PaymentMethod } from '@core/domain/models/payment-method.model';
 import { Product } from '@core/domain/models/product.model';
@@ -747,4 +748,232 @@ describe('NewSaleComponent stock-filtered product lookups', () => {
 
     expect(component.noSearchResults()).toBeTrue();
   }));
+});
+
+/**
+ * Coverage for the quantity stepper arrows of the new sale lines.
+ *
+ * Arrows sit next to each line quantity, recalculate price, promotion and
+ * payment amounts on every change, and remove the line at quantity zero.
+ */
+describe('NewSaleComponent line quantity stepper', () => {
+  let component: NewSaleComponent;
+  let fixture: ComponentFixture<NewSaleComponent>;
+  let httpTesting: HttpTestingController;
+
+  const productOne: Product = {
+    id: 'product-1',
+    name: 'Gato de peluche',
+    description: '',
+    unitOfMeasures: ['uom-1'],
+    stock: 100,
+    code: '1',
+    realCost: 2,
+    unitRealCost: 2,
+    unitPublicCost: 10,
+    isActive: true
+  };
+
+  const productTwo: Product = {
+    id: 'product-2',
+    name: 'Perro de peluche',
+    description: '',
+    unitOfMeasures: ['uom-1'],
+    stock: 100,
+    code: '2',
+    realCost: 5,
+    unitRealCost: 5,
+    unitPublicCost: 20,
+    isActive: true
+  };
+
+  const threeForTwentyFour: Deal = {
+    id: 'deal-3',
+    productOid: productOne.id,
+    unitOfMeasureOid: 'uom-1',
+    quantity: 3,
+    price: 24,
+    companyOid: 'company-1',
+    isActive: true,
+    isDelete: false
+  };
+
+  function addProduct(product: Product, quantity: number): void {
+    component.quantityControl.setValue(quantity);
+    component.addProduct(product);
+  }
+
+  function rowButtons(selector: string): NodeListOf<HTMLButtonElement> {
+    return (fixture.nativeElement as HTMLElement).querySelectorAll(selector);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [NewSaleComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAnimationsAsync(),
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('open') } },
+        ...ADAPTER_PROVIDERS
+      ]
+    });
+
+    fixture = TestBed.createComponent(NewSaleComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+
+    spyOn(TestBed.inject(DealsService), 'getOffersByProduct').and.callFake((productOid: string) =>
+      of({
+        status: 200,
+        message: 'OK',
+        data: productOid === productOne.id ? [threeForTwentyFour] : []
+      })
+    );
+
+    fixture.detectChanges();
+
+    httpTesting
+      .match((req) => req.url.includes('/assets/i18n'))
+      .forEach((request) => request.flush({}));
+
+    httpTesting.expectOne((req) => req.url.includes('units-of-measure'))
+      .flush({ status: 200, message: 'OK', data: [] });
+    httpTesting.match((req) => req.url.includes('/branch'))
+      .forEach((request) => request.flush({ status: 200, message: 'OK', data: [] }));
+    httpTesting.expectOne((req) => req.url.includes('/payment-methods/active'))
+      .flush({
+        status: 200,
+        message: 'OK',
+        data: [
+          { id: 'pm-cash', name: 'Efectivo', isActive: true, isDelete: false, isDefault: true }
+        ]
+      });
+
+    spyOn(component.i18nService, 'translate').and.callFake((key: string) => {
+      const templates: Record<string, string> = {
+        'sales.promotionText': '{{quantity}} × ${{price}}'
+      };
+      return templates[key] ?? key;
+    });
+
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpTesting.match(() => true).forEach((request) => request.flush({}));
+    httpTesting.verify();
+    localStorage.clear();
+  });
+
+  it('should render left and right arrows next to each line quantity and increase on click', () => {
+    addProduct(productOne, 2);
+    fixture.detectChanges();
+
+    const decreaseButtons = rowButtons('.quantity-decrease-btn');
+    const increaseButtons = rowButtons('.quantity-increase-btn');
+    const quantityValues = (fixture.nativeElement as HTMLElement).querySelectorAll('.quantity-value');
+
+    expect(decreaseButtons.length).toBe(1);
+    expect(increaseButtons.length).toBe(1);
+    expect(decreaseButtons[0].querySelector('mat-icon')?.textContent?.trim()).toBe('arrow_left');
+    expect(increaseButtons[0].querySelector('mat-icon')?.textContent?.trim()).toBe('arrow_right');
+    expect(quantityValues[0].textContent?.trim()).toBe('2');
+
+    expect(component.total()).toBe(20);
+    expect(component.paymentAmountFor('pm-cash')).toBe(20);
+
+    rowButtons('.quantity-increase-btn')[0].click();
+    fixture.detectChanges();
+
+    expect(component.lines()[0].quantity).toBe(3);
+    expect(component.lines()[0].partialPrice).toBe(24);
+    expect(component.promotionFor(component.lines()[0])).toBe('3 × $24.00');
+    expect(component.total()).toBe(24);
+    expect(component.paymentAmountFor('pm-cash')).toBe(24);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.quantity-value')?.textContent?.trim()
+    ).toBe('3');
+  });
+
+  it('should decrease quantity, recalculate price and promotion, and remove at zero', () => {
+    addProduct(productOne, 3);
+    fixture.detectChanges();
+
+    expect(component.lines()[0].partialPrice).toBe(24);
+    expect(component.promotionFor(component.lines()[0])).toBe('3 × $24.00');
+
+    component.decreaseQuantity(productOne.id);
+    fixture.detectChanges();
+
+    expect(component.lines().length).toBe(1);
+    expect(component.lines()[0].quantity).toBe(2);
+    expect(component.lines()[0].partialPrice).toBe(20);
+    expect(component.promotionFor(component.lines()[0])).toBe('');
+    expect(component.total()).toBe(20);
+    expect(component.paymentAmountFor('pm-cash')).toBe(20);
+
+    rowButtons('.quantity-decrease-btn')[0].click();
+    fixture.detectChanges();
+
+    expect(component.lines()[0].quantity).toBe(1);
+    expect(component.lines()[0].partialPrice).toBe(10);
+    expect(component.total()).toBe(10);
+    expect(component.paymentAmountFor('pm-cash')).toBe(10);
+
+    rowButtons('.quantity-decrease-btn')[0].click();
+    fixture.detectChanges();
+
+    expect(component.lines()).toEqual([]);
+    expect(component.total()).toBe(0);
+    expect(component.paymentAmountFor('pm-cash')).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).querySelector('table.sale-table')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty-sale')).not.toBeNull();
+    const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.actions button[color="primary"]'
+    );
+    expect(saveButton?.disabled).toBeTrue();
+  });
+
+  it('should remove only the depleted product and keep the remaining lines untouched', () => {
+    addProduct(productOne, 1);
+    addProduct(productTwo, 2);
+    fixture.detectChanges();
+
+    expect(component.lines().length).toBe(2);
+    expect(component.total()).toBe(50);
+    expect(component.paymentAmountFor('pm-cash')).toBe(50);
+
+    component.decreaseQuantity(productOne.id);
+    fixture.detectChanges();
+
+    expect(component.lines().length).toBe(1);
+    expect(component.lines()[0].product.id).toBe(productTwo.id);
+    expect(component.lines()[0].quantity).toBe(2);
+    expect(component.lines()[0].partialPrice).toBe(40);
+    expect(component.total()).toBe(40);
+    expect(component.paymentAmountFor('pm-cash')).toBe(40);
+    expect(rowButtons('.quantity-decrease-btn').length).toBe(1);
+  });
+
+  it('should ignore unknown products and block stepper changes while saving', () => {
+    addProduct(productOne, 2);
+    fixture.detectChanges();
+
+    component.increaseQuantity('missing-product');
+    component.decreaseQuantity('missing-product');
+    expect(component.lines()[0].quantity).toBe(2);
+
+    component.isSaving.set(true);
+    fixture.detectChanges();
+
+    expect(rowButtons('.quantity-increase-btn')[0].disabled).toBeTrue();
+    expect(rowButtons('.quantity-decrease-btn')[0].disabled).toBeTrue();
+
+    component.increaseQuantity(productOne.id);
+    component.decreaseQuantity(productOne.id);
+    expect(component.lines()[0].quantity).toBe(2);
+  });
 });
