@@ -11,6 +11,8 @@ import { CursorDirection } from './acquisition-page.dto';
 export interface SalePageQuery {
   companyOid?: string;
   branchOid?: string;
+  allBranches?: boolean;
+  withoutBranch?: boolean;
   startDate: Date;
   endDate: Date;
   productName?: string;

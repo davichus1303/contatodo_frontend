@@ -805,4 +805,166 @@ describe('SalesHistoryComponent', () => {
       expect(httpTesting.match((req) => req.url.includes('/history-summary')).length).toBe(0);
     });
   });
+
+  describe('branch scope options ("Todas" and "Sin sucursal asignada")', () => {
+    const allOption = SALES_HISTORY_CONSTANTS.BRANCH_SELECTION.ALL;
+    const withoutBranchOption = SALES_HISTORY_CONSTANTS.BRANCH_SELECTION.WITHOUT_BRANCH;
+
+    function expectScopeParams(
+      request: TestRequest,
+      expected: { branchOid?: string; allBranches?: boolean; withoutBranch?: boolean }
+    ): void {
+      const params = request.request.params;
+      expect(params.get('branchOid')).toBe(expected.branchOid ?? null);
+      expect(params.has('branchOid')).toBe(expected.branchOid !== undefined);
+      expect(params.get('allBranches')).toBe(expected.allBranches ? 'true' : null);
+      expect(params.get('withoutBranch')).toBe(expected.withoutBranch ? 'true' : null);
+    }
+
+    it('renders "Todas" and "Sin sucursal asignada" before the active branches in the selector', () => {
+      isAdmin = true;
+      createComponent();
+      flushBranches([branchPayload('branch-1', 'Centro'), branchPayload('branch-2', 'Norte')]);
+      fixture.detectChanges();
+
+      spyOn(component.i18nService, 'translate').and.callFake((key: string) => {
+        const labels: Record<string, string> = {
+          'sales.allBranches': 'Todas',
+          'sales.withoutBranch': 'Sin sucursal asignada'
+        };
+        return labels[key] ?? key;
+      });
+      fixture.detectChanges();
+
+      const trigger = fixture.nativeElement.querySelector('.branch-selector mat-select .mat-mdc-select-trigger');
+      trigger.click();
+      fixture.detectChanges();
+
+      const labels = Array.from(document.querySelectorAll('mat-option')).map(
+        (option) => option.textContent?.trim()
+      );
+      expect(labels).toEqual(['Todas', 'Sin sucursal asignada', 'Centro', 'Norte']);
+
+      trigger.click();
+      fixture.detectChanges();
+    });
+
+    it('sends allBranches=true without branchOid on page and summary when choosing "Todas"', () => {
+      isAdmin = true;
+      createComponent();
+      flushBranches([branchPayload('branch-1', 'Centro'), branchPayload('branch-2', 'Norte')]);
+
+      expect(httpTesting.match((req) => req.url.includes('/date-range/page')).length).toBe(0);
+
+      component.onBranchSelected(allOption);
+      fixture.detectChanges();
+
+      expect(component.branchOid()).toBe(allOption);
+      expect(fixture.nativeElement.querySelector('.branch-prompt')).toBeNull();
+
+      const pageRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+      expectScopeParams(pageRequest, { allBranches: true });
+      expectScopeParams(summaryRequest, { allBranches: true });
+      expect(pageRequest.request.params.has('cursor')).toBeFalse();
+      flushPage(pageRequest, toPage(sampleSales), summaryRequest);
+    });
+
+    it('sends withoutBranch=true without branchOid on page and summary when choosing "Sin sucursal asignada"', () => {
+      isAdmin = true;
+      createComponent();
+      flushBranches([branchPayload('branch-1', 'Centro'), branchPayload('branch-2', 'Norte')]);
+
+      component.onBranchSelected(withoutBranchOption);
+      fixture.detectChanges();
+
+      const pageRequest = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      const summaryRequest = httpTesting.expectOne((req) => req.url.includes('/history-summary'));
+      expectScopeParams(pageRequest, { withoutBranch: true });
+      expectScopeParams(summaryRequest, { withoutBranch: true });
+      flushPage(pageRequest, toPage(sampleSales.slice(0, 1)), summaryRequest);
+    });
+
+    it('switches between special options and branches clearing previous flags and cursors', () => {
+      isAdmin = true;
+      createComponent();
+      flushBranches([branchPayload('branch-1', 'Centro')]);
+
+      const initialPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(initialPage, { branchOid: 'branch-1' });
+      flushPage(
+        initialPage,
+        toPage(sampleSales, { hasNext: true, nextCursor: 'cursor-2' })
+      );
+
+      component.goToNextPage();
+      fixture.detectChanges();
+      const cursorPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expect(cursorPage.request.params.get('cursor')).toBe('cursor-2');
+      flushPage(cursorPage, toPage(sampleSales.slice(1), { hasNext: false, nextCursor: null }));
+
+      component.onBranchSelected(allOption);
+      fixture.detectChanges();
+      const allPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(allPage, { allBranches: true });
+      expect(allPage.request.params.has('cursor')).toBeFalse();
+      flushPage(allPage, toPage(sampleSales));
+
+      component.onBranchSelected(withoutBranchOption);
+      fixture.detectChanges();
+      const legacyPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(legacyPage, { withoutBranch: true });
+      flushPage(legacyPage, toPage(sampleSales.slice(0, 1)));
+
+      component.onBranchSelected('branch-1');
+      fixture.detectChanges();
+      const branchPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(branchPage, { branchOid: 'branch-1' });
+      flushPage(branchPage, toPage(sampleSales));
+    });
+
+    it('clears the special selection when the company changes for root', () => {
+      isRoot = true;
+      createComponent();
+      flushCompanies(sampleCompanies);
+
+      component.onCompanySelected('company-1');
+      fixture.detectChanges();
+      flushBranches([branchPayload('branch-1', 'Centro'), branchPayload('branch-2', 'Norte')]);
+
+      component.onBranchSelected(allOption);
+      fixture.detectChanges();
+      const allPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(allPage, { allBranches: true });
+      flushPage(allPage, toPage(sampleSales));
+
+      component.onCompanySelected('company-2');
+      fixture.detectChanges();
+      expect(component.branchOid()).toBeNull();
+
+      flushBranches([branchPayload('branch-3', 'Sur'), branchPayload('branch-4', 'Este')]);
+      expect(component.branchOid()).toBeNull();
+      expect(httpTesting.match((req) => req.url.includes('/date-range/page')).length).toBe(0);
+    });
+
+    it('never sends scope flags or branchOid for non-admin non-root even if selected programmatically', () => {
+      createComponent();
+
+      const initialPage = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(initialPage, {});
+      flushPage(initialPage, toPage(sampleSales));
+
+      component.onBranchSelected(allOption);
+      fixture.detectChanges();
+      const afterAll = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(afterAll, {});
+      flushPage(afterAll, toPage(sampleSales));
+
+      component.onBranchSelected(withoutBranchOption);
+      fixture.detectChanges();
+      const afterWithout = httpTesting.expectOne((req) => req.url.includes('/date-range/page'));
+      expectScopeParams(afterWithout, {});
+      flushPage(afterWithout, toPage(sampleSales));
+    });
+  });
 });

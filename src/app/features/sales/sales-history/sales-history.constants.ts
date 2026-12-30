@@ -21,5 +21,9 @@ export const SALES_HISTORY_CONSTANTS = {
   SORT: {
     DEFAULT_SORT_BY: 'date',
     DEFAULT_SORT_DIRECTION: 'desc'
+  },
+  BRANCH_SELECTION: {
+    ALL: '__all__',
+    WITHOUT_BRANCH: '__without_branch__'
   }
 } as const;

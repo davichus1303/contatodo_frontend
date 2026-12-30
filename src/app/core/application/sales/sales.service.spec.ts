@@ -151,6 +151,8 @@ describe('SalesService', () => {
           endDate: '2026-08-31',
           companyOid: 'company-2',
           branchOid: undefined,
+          allBranches: undefined,
+          withoutBranch: undefined,
           productName: 'ceviche',
           sortBy: 'total',
           sortDirection: 'desc',
@@ -330,5 +332,63 @@ describe('SalesService', () => {
       `${SALES_URL}/date-range`,
       jasmine.objectContaining({ params: jasmine.objectContaining({ branchOid: 'branch-1' }) })
     );
+  });
+
+  it('should send enabled scope flags without branchOid and omit disabled flags on today and date-range', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawSale] }));
+
+    service.getTodaySales('company-1', undefined, true, false).subscribe();
+    service.getSalesByDateRange(
+      new Date('2026-08-21T00:00:00'),
+      new Date('2026-08-21T23:59:59'),
+      'company-1',
+      undefined,
+      false,
+      true
+    ).subscribe();
+
+    const todayParams = httpMock.get.calls.argsFor(0)[1].params;
+    expect(todayParams.allBranches).toBe('true');
+    expect(todayParams.withoutBranch).toBeUndefined();
+    expect(todayParams.branchOid).toBeUndefined();
+
+    const rangeParams = httpMock.get.calls.argsFor(1)[1].params;
+    expect(rangeParams.allBranches).toBeUndefined();
+    expect(rangeParams.withoutBranch).toBe('true');
+    expect(rangeParams.branchOid).toBeUndefined();
+  });
+
+  it('should send enabled scope flags and omit disabled flags on history page and summary', () => {
+    const rawPage = { content: [], size: 10, hasNext: false, hasPrevious: false, nextCursor: null, previousCursor: null };
+    const rawSummary = { totalSales: 0, totalRevenue: 0, totalCost: 0, grossProfit: 0, totalExpenses: 0, netProfit: 0 };
+    httpMock.get.and.returnValues(
+      of({ status: 200, message: 'OK', data: rawPage }),
+      of({ status: 200, message: 'OK', data: rawSummary })
+    );
+
+    service.getSalesHistoryPage({
+      companyOid: 'company-1',
+      allBranches: true,
+      withoutBranch: false,
+      startDate: new Date('2026-08-01T00:00:00'),
+      endDate: new Date('2026-08-31T23:59:59'),
+      size: 10
+    }).subscribe();
+    service.getHistorySummary(
+      new Date('2026-08-01T00:00:00'),
+      new Date('2026-08-31T23:59:59'),
+      'company-1',
+      undefined,
+      false,
+      true
+    ).subscribe();
+
+    const pageParams = httpMock.get.calls.argsFor(0)[1].params;
+    expect(pageParams.allBranches).toBe('true');
+    expect(pageParams.withoutBranch).toBeUndefined();
+
+    const summaryParams = httpMock.get.calls.argsFor(1)[1].params;
+    expect(summaryParams.allBranches).toBeUndefined();
+    expect(summaryParams.withoutBranch).toBe('true');
   });
 });

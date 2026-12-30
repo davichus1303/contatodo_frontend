@@ -87,6 +87,7 @@ export class SalesHistoryComponent implements OnInit {
   readonly branches = signal<Branch[]>([]);
   readonly branchOid = signal<string | null>(null);
   readonly branchesLoaded = signal<boolean>(false);
+  readonly branchSelection = SALES_HISTORY_CONSTANTS.BRANCH_SELECTION;
 
   private readonly permissionService = inject(PermissionService);
   private readonly salesService = inject(SalesService);
@@ -286,9 +287,10 @@ export class SalesHistoryComponent implements OnInit {
   }
 
   /**
-   * Handles a branch selection and reloads the history for that branch.
+   * Handles a branch selection (branch id, all-branches option or without-branch
+   * option) and reloads the history for that scope.
    *
-   * @param branchOid Selected branch identifier, or an empty value to clear.
+   * @param branchOid Selected branch identifier or scope option, or empty to clear.
    */
   onBranchSelected(branchOid: string | null): void {
     this.branchOid.set(branchOid?.trim() || null);
@@ -347,7 +349,9 @@ export class SalesHistoryComponent implements OnInit {
     const term = this.searchTerm().trim();
     const query: SalePageQuery = {
       companyOid: this.companyOid() ?? undefined,
-      branchOid: this.canSelectBranch ? (this.branchOid() ?? undefined) : undefined,
+      branchOid: this.selectedBranchOid(),
+      allBranches: this.isAllBranchesSelected(),
+      withoutBranch: this.isWithoutBranchSelected(),
       startDate: formattedStartDate,
       endDate: formattedEndDate,
       productName: term || undefined,
@@ -451,7 +455,9 @@ export class SalesHistoryComponent implements OnInit {
         startDate,
         endDate,
         this.companyOid() ?? undefined,
-        this.canSelectBranch ? (this.branchOid() ?? undefined) : undefined
+        this.selectedBranchOid(),
+        this.isAllBranchesSelected(),
+        this.isWithoutBranchSelected()
       )
       .subscribe({
         next: (response: ApiResponse<SaleHistorySummary>) => {
@@ -462,6 +468,37 @@ export class SalesHistoryComponent implements OnInit {
           this.summary.set(EMPTY_SUMMARY);
         }
       });
+  }
+
+  /**
+   * Resolves the branch identifier to send, omitting it for non-selectors and
+   * for the special all-branches and without-branch options.
+   *
+   * @returns Branch identifier or undefined.
+   */
+  private selectedBranchOid(): string | undefined {
+    if (!this.canSelectBranch || this.isAllBranchesSelected() || this.isWithoutBranchSelected()) {
+      return undefined;
+    }
+    return this.branchOid() ?? undefined;
+  }
+
+  /**
+   * Whether the "Todas" scope option is currently selected.
+   *
+   * @returns True when the all-branches option is selected by an allowed role.
+   */
+  private isAllBranchesSelected(): boolean {
+    return this.canSelectBranch && this.branchOid() === this.branchSelection.ALL;
+  }
+
+  /**
+   * Whether the "Sin sucursal asignada" scope option is currently selected.
+   *
+   * @returns True when the without-branch option is selected by an allowed role.
+   */
+  private isWithoutBranchSelected(): boolean {
+    return this.canSelectBranch && this.branchOid() === this.branchSelection.WITHOUT_BRANCH;
   }
 
   /**

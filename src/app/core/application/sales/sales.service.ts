@@ -44,14 +44,23 @@ export class SalesService {
    *
    * @param companyOid Owning company, or undefined to use the session company.
    * @param branchOid Branch to filter by, or undefined to use the token branch.
+   * @param allBranches True to fetch all company sales regardless of branch.
+   * @param withoutBranch True to fetch only sales without an assigned branch.
    * @returns Observable with API response containing today's sales.
    */
-  getTodaySales(companyOid?: string, branchOid?: string): Observable<ApiResponse<Sale[]>> {
+  getTodaySales(
+    companyOid?: string,
+    branchOid?: string,
+    allBranches?: boolean,
+    withoutBranch?: boolean
+  ): Observable<ApiResponse<Sale[]>> {
     return this.http
       .get<ApiResponse<unknown>>(this.apiUrl, {
         params: {
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
-          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.ALL_BRANCHES]: this.enabledFlag(allBranches),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.WITHOUT_BRANCH]: this.enabledFlag(withoutBranch)
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
@@ -69,13 +78,17 @@ export class SalesService {
    * @param endDate End date.
    * @param companyOid Owning company, or undefined to use the session company.
    * @param branchOid Branch to filter by, or undefined to use the token branch.
+   * @param allBranches True to fetch all company sales regardless of branch.
+   * @param withoutBranch True to fetch only sales without an assigned branch.
    * @returns Observable with API response containing sales for the date range.
    */
   getSalesByDateRange(
     startDate: Date,
     endDate: Date,
     companyOid?: string,
-    branchOid?: string
+    branchOid?: string,
+    allBranches?: boolean,
+    withoutBranch?: boolean
   ): Observable<ApiResponse<Sale[]>> {
     const startStr = formatDateISO(startDate);
     const endStr = formatDateISO(endDate);
@@ -86,7 +99,9 @@ export class SalesService {
           [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: startStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: endStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
-          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.ALL_BRANCHES]: this.enabledFlag(allBranches),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.WITHOUT_BRANCH]: this.enabledFlag(withoutBranch)
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
@@ -113,6 +128,8 @@ export class SalesService {
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: formatDateISO(query.endDate),
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
           [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: query.branchOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.ALL_BRANCHES]: this.enabledFlag(query.allBranches),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.WITHOUT_BRANCH]: this.enabledFlag(query.withoutBranch),
           [GENERAL_CONSTANTS.HTTP.PARAMS.PRODUCT_NAME]: query.productName,
           [GENERAL_CONSTANTS.HTTP.PARAMS.SORT_BY]: query.sortBy,
           [GENERAL_CONSTANTS.HTTP.PARAMS.SORT_DIRECTION]: query.sortDirection,
@@ -137,13 +154,17 @@ export class SalesService {
    * @param endDate End date.
    * @param companyOid Owning company, or undefined to use the session company.
    * @param branchOid Branch to filter sales by, or undefined to use the token branch.
+   * @param allBranches True to include all company sales regardless of branch.
+   * @param withoutBranch True to include only sales without an assigned branch.
    * @returns Observable with API response containing the history summary.
    */
   getHistorySummary(
     startDate: Date,
     endDate: Date,
     companyOid?: string,
-    branchOid?: string
+    branchOid?: string,
+    allBranches?: boolean,
+    withoutBranch?: boolean
   ): Observable<ApiResponse<SaleHistorySummary>> {
     const startStr = formatDateISO(startDate);
     const endStr = formatDateISO(endDate);
@@ -154,10 +175,22 @@ export class SalesService {
           [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: startStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: endStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
-          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.ALL_BRANCHES]: this.enabledFlag(allBranches),
+          [GENERAL_CONSTANTS.HTTP.PARAMS.WITHOUT_BRANCH]: this.enabledFlag(withoutBranch)
         }
       })
       .pipe(map((response) => this.withMappedData(response, createSaleHistorySummary(response.data))));
+  }
+
+  /**
+   * Normalizes an optional flag so only enabled flags are sent over HTTP.
+   *
+   * @param flag Raw flag value.
+   * @returns String 'true' when enabled, undefined otherwise (omitted from query params).
+   */
+  private enabledFlag(flag?: boolean): string | undefined {
+    return flag ? GENERAL_CONSTANTS.HTTP.VALUES.TRUE : undefined;
   }
 
   /**

@@ -14,6 +14,12 @@
       <mat-form-field *ngIf="canSelectBranch && branches().length > 0" appearance="outline" class="branch-selector">
         <mat-label>{{ i18nService.translate('sales.selectBranch') }}</mat-label>
         <mat-select [value]="branchOid()" (selectionChange)="onBranchSelected($event.value)">
+          <mat-option [value]="branchSelection.ALL">
+            {{ i18nService.translate('sales.allBranches') }}
+          </mat-option>
+          <mat-option [value]="branchSelection.WITHOUT_BRANCH">
+            {{ i18nService.translate('sales.withoutBranch') }}
+          </mat-option>
           <mat-option *ngFor="let branch of branches()" [value]="branch.id">
             {{ branch.name }}
           </mat-option>
