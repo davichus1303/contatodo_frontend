@@ -39,15 +39,20 @@ export class SalesService {
    *
    * <p>The company scope is optional and only takes effect for sessions that
    * carry no company claim (a root user). For every other session the backend
-   * ignores the parameter and scopes the query to the session company.</p>
+   * ignores the parameter and scopes the query to the session company. When
+   * {@code branchOid} is omitted the backend falls back to the token branch.</p>
    *
    * @param companyOid Owning company, or undefined to use the session company.
+   * @param branchOid Branch to filter by, or undefined to use the token branch.
    * @returns Observable with API response containing today's sales.
    */
-  getTodaySales(companyOid?: string): Observable<ApiResponse<Sale[]>> {
+  getTodaySales(companyOid?: string, branchOid?: string): Observable<ApiResponse<Sale[]>> {
     return this.http
       .get<ApiResponse<unknown>>(this.apiUrl, {
-        params: { [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid }
+        params: {
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
+        }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
   }
@@ -57,14 +62,21 @@ export class SalesService {
    *
    * <p>The company scope is optional and only takes effect for sessions that
    * carry no company claim (a root user). For every other session the backend
-   * ignores the parameter and scopes the query to the session company.</p>
+   * ignores the parameter and scopes the query to the session company. When
+   * {@code branchOid} is omitted the backend falls back to the token branch.</p>
    *
    * @param startDate Start date.
    * @param endDate End date.
    * @param companyOid Owning company, or undefined to use the session company.
+   * @param branchOid Branch to filter by, or undefined to use the token branch.
    * @returns Observable with API response containing sales for the date range.
    */
-  getSalesByDateRange(startDate: Date, endDate: Date, companyOid?: string): Observable<ApiResponse<Sale[]>> {
+  getSalesByDateRange(
+    startDate: Date,
+    endDate: Date,
+    companyOid?: string,
+    branchOid?: string
+  ): Observable<ApiResponse<Sale[]>> {
     const startStr = formatDateISO(startDate);
     const endStr = formatDateISO(endDate);
 
@@ -73,7 +85,8 @@ export class SalesService {
         params: {
           [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: startStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: endStr,
-          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSales(response.data))));
@@ -99,6 +112,7 @@ export class SalesService {
           [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: formatDateISO(query.startDate),
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: formatDateISO(query.endDate),
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: query.branchOid,
           productName: query.productName,
           sortBy: query.sortBy,
           sortDirection: query.sortDirection,
@@ -115,17 +129,21 @@ export class SalesService {
    *
    * <p>The backend uses the same company and date range as the history list,
    * includes the expenses of the range and computes the gross and net profit.
-   * The company scope only takes effect for sessions without a company claim.</p>
+   * The company scope only takes effect for sessions without a company claim.
+   * Sales totals filter by {@code branchOid} when sent (or the token branch);
+   * expenses remain company-wide because expenses carry no branch.</p>
    *
    * @param startDate Start date.
    * @param endDate End date.
    * @param companyOid Owning company, or undefined to use the session company.
+   * @param branchOid Branch to filter sales by, or undefined to use the token branch.
    * @returns Observable with API response containing the history summary.
    */
   getHistorySummary(
     startDate: Date,
     endDate: Date,
-    companyOid?: string
+    companyOid?: string,
+    branchOid?: string
   ): Observable<ApiResponse<SaleHistorySummary>> {
     const startStr = formatDateISO(startDate);
     const endStr = formatDateISO(endDate);
@@ -135,7 +153,8 @@ export class SalesService {
         params: {
           [GENERAL_CONSTANTS.HTTP.PARAMS.START_DATE]: startStr,
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: endStr,
-          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid
+          [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: companyOid,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: branchOid
         }
       })
       .pipe(map((response) => this.withMappedData(response, createSaleHistorySummary(response.data))));

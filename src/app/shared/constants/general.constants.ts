@@ -29,6 +29,7 @@ export const GENERAL_CONSTANTS = {
     },
     PARAMS: {
       COMPANY_OID: 'companyOid',
+      BRANCH_OID: 'branchOid',
       START_DATE: 'startDate',
       END_DATE: 'endDate',
       CURSOR: 'cursor',

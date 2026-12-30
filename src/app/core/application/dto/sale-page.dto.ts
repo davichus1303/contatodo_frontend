@@ -10,6 +10,7 @@ import { CursorDirection } from './acquisition-page.dto';
  */
 export interface SalePageQuery {
   companyOid?: string;
+  branchOid?: string;
   startDate: Date;
   endDate: Date;
   productName?: string;

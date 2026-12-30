@@ -18,6 +18,11 @@ const ROOT_ROLE_CLAIM = 'ROOT';
 const ROOT_ROLE_NAME = 'Root';
 
 /**
+ * Lowercase role names treated as administrator in the backend.
+ */
+const ADMIN_ROLE_NAMES = ['admin', 'administrador'];
+
+/**
  * Authorization decisions for the current session, derived from the JWT.
  *
  * <p>Permissions are read from the token claims as a login snapshot. They
@@ -43,6 +48,30 @@ export class PermissionService {
   isRoot(): boolean {
     const claims = this.currentClaims();
     return claims?.role === ROOT_ROLE_CLAIM || claims?.roleName === ROOT_ROLE_NAME;
+  }
+
+  /**
+   * Whether the current user holds an administrator role.
+   *
+   * <p>Matches {@code admin} or {@code administrador} (case-insensitive) on
+   * either the {@code role} or the {@code roleName} claim.</p>
+   *
+   * @returns True when the session carries an admin role.
+   */
+  isAdmin(): boolean {
+    const claims = this.currentClaims();
+    return [claims?.role, claims?.roleName].some(
+      (value) => value != null && ADMIN_ROLE_NAMES.includes(value.trim().toLowerCase())
+    );
+  }
+
+  /**
+   * Whether the current user may pick branches (admin or root sessions).
+   *
+   * @returns True when the session is admin or root.
+   */
+  isAdminOrRoot(): boolean {
+    return this.isAdmin() || this.isRoot();
   }
 
   /**

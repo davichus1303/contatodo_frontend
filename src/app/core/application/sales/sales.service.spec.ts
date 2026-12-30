@@ -150,6 +150,7 @@ describe('SalesService', () => {
           startDate: '2026-08-01',
           endDate: '2026-08-31',
           companyOid: 'company-2',
+          branchOid: undefined,
           productName: 'ceviche',
           sortBy: 'total',
           sortDirection: 'desc',
@@ -232,5 +233,102 @@ describe('SalesService', () => {
     service.getTodaySales().subscribe({ error: () => (errored = true) });
 
     expect(errored).toBeTrue();
+  });
+
+  it('should send branchOid on the sales history page when provided', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: { content: [], size: 10, hasNext: false, hasPrevious: false, nextCursor: null, previousCursor: null }
+      })
+    );
+
+    service
+      .getSalesHistoryPage({
+        companyOid: 'company-1',
+        branchOid: 'branch-1',
+        startDate: new Date('2026-08-01T00:00:00'),
+        endDate: new Date('2026-08-31T23:59:59'),
+        size: 10
+      })
+      .subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/date-range/page`,
+      jasmine.objectContaining({
+        params: jasmine.objectContaining({ companyOid: 'company-1', branchOid: 'branch-1' })
+      })
+    );
+  });
+
+  it('should send branchOid on the history summary when provided', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: { totalSales: 0, totalRevenue: 0, totalCost: 0, grossProfit: 0, totalExpenses: 0, netProfit: 0 }
+      })
+    );
+
+    service
+      .getHistorySummary(
+        new Date('2026-08-01T00:00:00'),
+        new Date('2026-08-31T23:59:59'),
+        'company-1',
+        'branch-2'
+      )
+      .subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/history-summary`,
+      jasmine.objectContaining({
+        params: jasmine.objectContaining({ companyOid: 'company-1', branchOid: 'branch-2' })
+      })
+    );
+  });
+
+  it('should leave branchOid undefined on summary and page when omitted', () => {
+    httpMock.get.and.returnValue(
+      of({
+        status: 200,
+        message: 'OK',
+        data: { totalSales: 0, totalRevenue: 0, totalCost: 0, grossProfit: 0, totalExpenses: 0, netProfit: 0 }
+      })
+    );
+
+    service
+      .getHistorySummary(new Date('2026-08-01T00:00:00'), new Date('2026-08-31T23:59:59'), 'company-1')
+      .subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/history-summary`,
+      jasmine.objectContaining({
+        params: jasmine.objectContaining({ branchOid: undefined })
+      })
+    );
+  });
+
+  it('should send branchOid on today sales and date range when provided', () => {
+    httpMock.get.and.returnValue(of({ status: 200, message: 'OK', data: [rawSale] }));
+
+    service.getTodaySales('company-1', 'branch-1').subscribe();
+    service
+      .getSalesByDateRange(
+        new Date('2026-08-21T00:00:00'),
+        new Date('2026-08-21T23:59:59'),
+        'company-1',
+        'branch-1'
+      )
+      .subscribe();
+
+    expect(httpMock.get).toHaveBeenCalledWith(
+      SALES_URL,
+      jasmine.objectContaining({ params: jasmine.objectContaining({ branchOid: 'branch-1' }) })
+    );
+    expect(httpMock.get).toHaveBeenCalledWith(
+      `${SALES_URL}/date-range`,
+      jasmine.objectContaining({ params: jasmine.objectContaining({ branchOid: 'branch-1' }) })
+    );
   });
 });
