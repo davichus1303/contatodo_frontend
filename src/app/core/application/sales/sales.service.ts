@@ -113,12 +113,12 @@ export class SalesService {
           [GENERAL_CONSTANTS.HTTP.PARAMS.END_DATE]: formatDateISO(query.endDate),
           [GENERAL_CONSTANTS.HTTP.PARAMS.COMPANY_OID]: query.companyOid,
           [GENERAL_CONSTANTS.HTTP.PARAMS.BRANCH_OID]: query.branchOid,
-          productName: query.productName,
-          sortBy: query.sortBy,
-          sortDirection: query.sortDirection,
-          cursor: query.cursor,
-          direction: query.direction,
-          size: String(query.size)
+          [GENERAL_CONSTANTS.HTTP.PARAMS.PRODUCT_NAME]: query.productName,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.SORT_BY]: query.sortBy,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.SORT_DIRECTION]: query.sortDirection,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.CURSOR]: query.cursor,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.DIRECTION]: query.direction,
+          [GENERAL_CONSTANTS.HTTP.PARAMS.SIZE]: String(query.size)
         }
       })
       .pipe(map((response) => this.withMappedData(response, mapSalePage(response.data))));

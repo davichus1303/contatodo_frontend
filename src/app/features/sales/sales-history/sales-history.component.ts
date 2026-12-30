@@ -28,6 +28,7 @@ import { Branch } from '@core/domain/models/branch.model';
 import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { PermissionDirective } from '@shared/directives/permission.directive';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { formatCurrency as formatCurrencyUtil, formatDateISO } from '@shared/utils/format.utils';
 import { SaleDetailDialogComponent, SaleDetailData } from '../sale-detail-dialog/sale-detail-dialog.component';
 import { getProfitColorClass as getProfitColorClassUtil } from '../sales.utils';
@@ -124,7 +125,8 @@ export class SalesHistoryComponent implements OnInit {
   readonly isBranchReady = computed(
     () =>
       !this.canSelectBranch ||
-      (this.branchesLoaded() && (this.branches().length === 0 || !!this.branchOid()))
+      (this.branchesLoaded() &&
+        (this.branches().length === GENERAL_CONSTANTS.NUMBERS.ZERO || !!this.branchOid()))
   );
   readonly hasSelectedScope = computed(() => this.hasCompanyScope() && this.isBranchReady());
 
@@ -259,7 +261,7 @@ export class SalesHistoryComponent implements OnInit {
    * @param branches Active branches of the current company.
    */
   private autoSelectSingleBranch(branches: Branch[]): void {
-    if (branches.length === 1) {
+    if (branches.length === GENERAL_CONSTANTS.NUMBERS.ONE) {
       this.branchOid.set(branches[0].id);
     }
   }
@@ -349,8 +351,8 @@ export class SalesHistoryComponent implements OnInit {
       startDate: formattedStartDate,
       endDate: formattedEndDate,
       productName: term || undefined,
-      sortBy: 'date',
-      sortDirection: 'desc',
+      sortBy: SALES_HISTORY_CONSTANTS.SORT.DEFAULT_SORT_BY,
+      sortDirection: SALES_HISTORY_CONSTANTS.SORT.DEFAULT_SORT_DIRECTION,
       cursor: this.pendingCursor ?? undefined,
       direction: this.pendingDirection,
       size: this.pageSize()

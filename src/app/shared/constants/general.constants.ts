@@ -36,7 +36,8 @@ export const GENERAL_CONSTANTS = {
       DIRECTION: 'direction',
       SIZE: 'size',
       SORT_BY: 'sortBy',
-      SORT_DIRECTION: 'sortDirection'
+      SORT_DIRECTION: 'sortDirection',
+      PRODUCT_NAME: 'productName'
     }
   },
   // Pagination defaults shared by list views

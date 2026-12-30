@@ -17,5 +17,9 @@ export const SALES_HISTORY_CONSTANTS = {
   },
   SEARCH: {
     DEBOUNCE_MS: GENERAL_CONSTANTS.SEARCH.DEBOUNCE_MS
+  },
+  SORT: {
+    DEFAULT_SORT_BY: 'date',
+    DEFAULT_SORT_DIRECTION: 'desc'
   }
-};
+} as const;
