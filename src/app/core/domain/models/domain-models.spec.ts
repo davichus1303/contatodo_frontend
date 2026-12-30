@@ -113,6 +113,22 @@ describe('createSale', () => {
     }
   });
 
+  it('should trim and keep branchOid when present and omit it for legacy sales or blank values', () => {
+    const withBranch = createSale({ ...validSale, branchOid: '  branch-1  ' });
+    expect(withBranch.ok).toBeTrue();
+    if (withBranch.ok) {
+      expect(withBranch.value.branchOid).toBe('branch-1');
+    }
+
+    for (const branchOid of [undefined, null, '', '   ']) {
+      const legacy = createSale({ ...validSale, branchOid });
+      expect(legacy.ok).toBeTrue();
+      if (legacy.ok) {
+        expect(legacy.value.branchOid).toBeUndefined();
+      }
+    }
+  });
+
   it('should keep the unit of measure fields when the product line declares them', () => {
     const result = createSale(validSale);
 

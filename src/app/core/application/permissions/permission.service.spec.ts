@@ -83,6 +83,70 @@ describe('PermissionService', () => {
     });
   });
 
+  describe('isAdmin', () => {
+    it('should be true when the role claim is admin regardless of case and whitespace', () => {
+      for (const role of ['admin', 'Admin', 'ADMIN', '  admin  ']) {
+        getTokenSpy.and.returnValue(buildToken({ sub: 'admin@example.com', role }));
+
+        expect(service.isAdmin()).withContext(role).toBeTrue();
+      }
+    });
+
+    it('should be true when the roleName claim is administrador regardless of case', () => {
+      for (const roleName of ['administrador', 'Administrador', 'ADMINISTRADOR']) {
+        getTokenSpy.and.returnValue(buildToken({ sub: 'admin@example.com', roleName }));
+
+        expect(service.isAdmin()).withContext(roleName).toBeTrue();
+      }
+    });
+
+    it('should be true when only roleName carries the admin role', () => {
+      getTokenSpy.and.returnValue(
+        buildToken({ sub: 'admin@example.com', role: 'ROLE_CUSTOM', roleName: 'Admin' })
+      );
+
+      expect(service.isAdmin()).toBeTrue();
+    });
+
+    it('should be false for non-admin roles including root and seller', () => {
+      for (const claims of [{ role: 'ROOT', roleName: 'Root' }, { role: 'Seller', roleName: 'Vendedor' }]) {
+        getTokenSpy.and.returnValue(buildToken({ sub: 'user@example.com', ...claims }));
+
+        expect(service.isAdmin()).withContext(JSON.stringify(claims)).toBeFalse();
+      }
+    });
+
+    it('should be false without a token or without role claims', () => {
+      getTokenSpy.and.returnValue(null);
+      expect(service.isAdmin()).toBeFalse();
+
+      getTokenSpy.and.returnValue(buildToken({ sub: 'user@example.com' }));
+      expect(service.isAdmin()).toBeFalse();
+    });
+  });
+
+  describe('isAdminOrRoot', () => {
+    it('should be true for root sessions', () => {
+      getTokenSpy.and.returnValue(buildToken({ sub: 'root@example.com', role: 'ROOT' }));
+
+      expect(service.isAdminOrRoot()).toBeTrue();
+    });
+
+    it('should be true for admin sessions', () => {
+      getTokenSpy.and.returnValue(buildToken({ sub: 'admin@example.com', roleName: 'Administrador' }));
+
+      expect(service.isAdminOrRoot()).toBeTrue();
+    });
+
+    it('should be false for other roles and without a token', () => {
+      getTokenSpy.and.returnValue(buildToken({ sub: 'seller@example.com', roleName: 'Seller' }));
+      expect(service.isAdminOrRoot()).toBeFalse();
+
+      getTokenSpy.and.returnValue(null);
+      expect(service.isAdminOrRoot()).toBeFalse();
+    });
+  });
+
   describe('has', () => {
     it('should allow an action granted by the role', () => {
       getTokenSpy.and.returnValue(

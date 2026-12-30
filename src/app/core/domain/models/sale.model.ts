@@ -43,6 +43,7 @@ export interface Sale {
   readonly createdDate: string;
   readonly updatedDate: string;
   readonly paymentMethods?: readonly SalePaymentMethod[];
+  readonly branchOid?: string;
 }
 
 /**
@@ -152,6 +153,7 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
 
   const products = normalizeProducts(raw['products'], errors);
   const paymentMethods = normalizePaymentMethods(raw['paymentMethods'], errors);
+  const branchOid = optionalString(raw['branchOid']);
 
   if (errors.length > 0) {
     return err(errors);
@@ -169,7 +171,8 @@ export function createSale(raw: unknown): Result<Sale, readonly DomainError[]> {
     notes: optionalString(raw['notes']) ?? '',
     createdDate: (raw['createdDate'] as string).trim(),
     updatedDate: (raw['updatedDate'] as string).trim(),
-    ...(paymentMethods !== undefined ? { paymentMethods } : {})
+    ...(paymentMethods !== undefined ? { paymentMethods } : {}),
+    ...(branchOid !== undefined ? { branchOid } : {})
   });
 }
 

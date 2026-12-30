@@ -6,16 +6,7 @@ import { Module } from '../../domain/models/module.model';
 import { decodeJwtPayload } from '../../auth/jwt-utils';
 import { JwtClaims, PermissionAction, parseJwtClaims } from '../../auth/jwt-claims.model';
 import { GENERAL_CONSTANTS } from '../../../shared/constants/general.constants';
-
-/**
- * Role claim value emitted by the backend for the root role.
- */
-const ROOT_ROLE_CLAIM = 'ROOT';
-
-/**
- * Display name of the root role as configured in the backend.
- */
-const ROOT_ROLE_NAME = 'Root';
+import { PERMISSIONS_CONSTANTS } from '../../../shared/constants/permissions.constants';
 
 /**
  * Authorization decisions for the current session, derived from the JWT.
@@ -41,8 +32,43 @@ export class PermissionService {
    * @returns True when the session role claim is {@code ROOT} or the role name is root.
    */
   isRoot(): boolean {
+    const { ROOT_CLAIM, ROOT_NAME } = PERMISSIONS_CONSTANTS.ROLES;
+    return this.hasRoleClaim((value) => value === ROOT_CLAIM || value === ROOT_NAME);
+  }
+
+  /**
+   * Whether the current user holds an administrator role.
+   *
+   * <p>Matches the configured admin names (case-insensitive) on either the
+   * {@code role} or the {@code roleName} claim.</p>
+   *
+   * @returns True when the session carries an admin role.
+   */
+  isAdmin(): boolean {
+    const adminNames = PERMISSIONS_CONSTANTS.ROLES.ADMIN_NAMES;
+    return this.hasRoleClaim((value) => adminNames.includes(value.trim().toLowerCase()));
+  }
+
+  /**
+   * Whether any of the role claims ({@code role} or {@code roleName}) matches.
+   *
+   * @param matches Predicate evaluated against each string role claim.
+   * @returns True when at least one role claim satisfies the predicate.
+   */
+  private hasRoleClaim(matches: (value: string) => boolean): boolean {
     const claims = this.currentClaims();
-    return claims?.role === ROOT_ROLE_CLAIM || claims?.roleName === ROOT_ROLE_NAME;
+    return [claims?.role, claims?.roleName].some(
+      (value) => typeof value === 'string' && matches(value)
+    );
+  }
+
+  /**
+   * Whether the current user may pick branches (admin or root sessions).
+   *
+   * @returns True when the session is admin or root.
+   */
+  isAdminOrRoot(): boolean {
+    return this.isAdmin() || this.isRoot();
   }
 
   /**

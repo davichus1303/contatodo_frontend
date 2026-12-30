@@ -11,6 +11,20 @@
           </mat-option>
         </mat-select>
       </mat-form-field>
+      <mat-form-field *ngIf="canSelectBranch && branches().length > 0" appearance="outline" class="branch-selector">
+        <mat-label>{{ i18nService.translate('sales.selectBranch') }}</mat-label>
+        <mat-select [value]="branchOid()" (selectionChange)="onBranchSelected($event.value)">
+          <mat-option [value]="branchSelection.ALL">
+            {{ i18nService.translate('sales.allBranches') }}
+          </mat-option>
+          <mat-option [value]="branchSelection.WITHOUT_BRANCH">
+            {{ i18nService.translate('sales.withoutBranch') }}
+          </mat-option>
+          <mat-option *ngFor="let branch of branches()" [value]="branch.id">
+            {{ branch.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
     </div>
     <button
       mat-raised-button
@@ -75,7 +89,7 @@
   </div>
 
   <!-- Summary Panel -->
-  <div class="summary-panel" *ngIf="!isLoading() && (!canSelectCompany || companyOid())">
+  <div class="summary-panel" *ngIf="!isLoading() && hasSelectedScope()">
     <mat-card>
       <mat-card-content>
         <div class="summary-item">
@@ -121,12 +135,19 @@
     <p>{{ i18nService.translate('sales.selectCompanyPrompt') }}</p>
   </div>
 
-  <div class="empty-state" *ngIf="!isLoading() && sales().length === 0 && (!canSelectCompany || companyOid())">
+  <div
+    class="empty-state branch-prompt"
+    *ngIf="!isLoading() && hasCompanyScope() && canSelectBranch && branchesLoaded() && branches().length > 0 && !branchOid()">
+    <mat-icon>store</mat-icon>
+    <p>{{ i18nService.translate('sales.selectBranch') }}</p>
+  </div>
+
+  <div class="empty-state" *ngIf="!isLoading() && sales().length === 0 && hasSelectedScope()">
     <mat-icon>receipt_long</mat-icon>
     <p>{{ i18nService.translate('SALES_HISTORY.NO_SALES_FOUND') }}</p>
   </div>
 
-  <div class="pagination-bar" *ngIf="!isLoading() && sales().length > 0 && (!canSelectCompany || companyOid())">
+  <div class="pagination-bar" *ngIf="!isLoading() && sales().length > 0 && hasSelectedScope()">
     <mat-form-field appearance="outline" class="page-size-field">
       <mat-label>{{ i18nService.translate('GENERAL.ITEMS_PER_PAGE_GENERIC') }}</mat-label>
       <mat-select [value]="pageSize()" (selectionChange)="onPageSizeChange($event.value)">
@@ -146,7 +167,7 @@
   </div>
 
   <!-- Sales Cards -->
-  <div class="sales-grid" *ngIf="!isLoading() && sales().length > 0">
+  <div class="sales-grid" *ngIf="!isLoading() && sales().length > 0 && hasSelectedScope()">
     <mat-card class="sale-card" *ngFor="let sale of sales()">
       <mat-card-content>
         <div class="detail-row">

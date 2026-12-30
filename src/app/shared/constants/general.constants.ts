@@ -27,15 +27,22 @@ export const GENERAL_CONSTANTS = {
     HEADERS: {
       USER_OID: 'userOid'
     },
+    VALUES: {
+      TRUE: 'true'
+    },
     PARAMS: {
       COMPANY_OID: 'companyOid',
+      BRANCH_OID: 'branchOid',
       START_DATE: 'startDate',
       END_DATE: 'endDate',
       CURSOR: 'cursor',
       DIRECTION: 'direction',
       SIZE: 'size',
       SORT_BY: 'sortBy',
-      SORT_DIRECTION: 'sortDirection'
+      SORT_DIRECTION: 'sortDirection',
+      PRODUCT_NAME: 'productName',
+      ALL_BRANCHES: 'allBranches',
+      WITHOUT_BRANCH: 'withoutBranch'
     }
   },
   // Pagination defaults shared by list views

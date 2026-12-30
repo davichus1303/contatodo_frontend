@@ -69,6 +69,8 @@
     "clearSale": "Sí, cancelar",
     "errorLoadingUnits": "Error cargando las unidades de medida",
     "selectBranch": "Selecciona una sucursal",
+    "allBranches": "Todas",
+    "withoutBranch": "Sin sucursal asignada",
     "branch": "Sucursal",
     "errorLoadingBranches": "Error cargando las sucursales",
     "offerText": "{{name}}: {{tiers}}",

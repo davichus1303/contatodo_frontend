@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs';
 import { CompaniesService } from '@core/application/companies/companies.service';
 import { CompanySelectionService } from '@core/application/companies/company-selection.service';
+import { BranchesService } from '@core/application/branches/branches.service';
 import { NotificationService } from '@core/application/notifications/notification.service';
 import { PermissionService } from '@core/application/permissions/permission.service';
 import { ApiResponse } from '@core/application/ports/api-response.interface';
@@ -23,9 +24,11 @@ import { SalesService } from '@core/application/sales/sales.service';
 import { SalePage, SalePageQuery } from '@core/application/dto/sale-page.dto';
 import { CursorDirection } from '@core/application/dto/acquisition-page.dto';
 import { Company } from '@core/domain/models/company.model';
+import { Branch } from '@core/domain/models/branch.model';
 import { Sale, SaleHistorySummary } from '@core/domain/models/sale.model';
 import { I18nService } from '@core/i18n/i18n.service';
 import { PermissionDirective } from '@shared/directives/permission.directive';
+import { GENERAL_CONSTANTS } from '@shared/constants/general.constants';
 import { formatCurrency as formatCurrencyUtil, formatDateISO } from '@shared/utils/format.utils';
 import { SaleDetailDialogComponent, SaleDetailData } from '../sale-detail-dialog/sale-detail-dialog.component';
 import { getProfitColorClass as getProfitColorClassUtil } from '../sales.utils';
@@ -81,10 +84,15 @@ export class SalesHistoryComponent implements OnInit {
   readonly pageSizeOptions = SALES_HISTORY_CONSTANTS.PAGINATION.PAGE_SIZE_OPTIONS;
   readonly companies = signal<Company[]>([]);
   readonly companyOid = signal<string | null>(null);
+  readonly branches = signal<Branch[]>([]);
+  readonly branchOid = signal<string | null>(null);
+  readonly branchesLoaded = signal<boolean>(false);
+  readonly branchSelection = SALES_HISTORY_CONSTANTS.BRANCH_SELECTION;
 
   private readonly permissionService = inject(PermissionService);
   private readonly salesService = inject(SalesService);
   private readonly companiesService = inject(CompaniesService);
+  private readonly branchesService = inject(BranchesService);
   private readonly companySelection = inject(CompanySelectionService);
   private readonly fb = inject(FormBuilder);
   private readonly notifications = inject(NotificationService);
@@ -105,10 +113,29 @@ export class SalesHistoryComponent implements OnInit {
    */
   readonly canSelectCompany = this.permissionService.isRoot();
 
+  /**
+   * Whether the session sees and queries by the branch selector.
+   *
+   * Admin and root sessions pick a branch from the company's active branches.
+   * Any other session never sees the selector nor sends {@code branchOid}: the
+   * backend falls back to the token branch (or company-wide when absent).
+   */
+  readonly canSelectBranch = this.permissionService.isAdminOrRoot();
+
+  readonly hasCompanyScope = computed(() => !this.canSelectCompany || !!this.companyOid());
+  readonly isBranchReady = computed(
+    () =>
+      !this.canSelectBranch ||
+      (this.branchesLoaded() &&
+        (this.branches().length === GENERAL_CONSTANTS.NUMBERS.ZERO || !!this.branchOid()))
+  );
+  readonly hasSelectedScope = computed(() => this.hasCompanyScope() && this.isBranchReady());
+
   private nextCursor: string | null = null;
   private previousCursor: string | null = null;
   private pendingCursor: string | null = null;
   private pendingDirection: CursorDirection = 'next';
+  private branchRequestGeneration = 0;
 
   constructor() {
     const today = new Date();
@@ -125,11 +152,12 @@ export class SalesHistoryComponent implements OnInit {
   /**
    * Initializes the component.
    *
-   * <p>The history inherits the company picked on the sales page: when one is
-   * available the sales load right away. Without an inherited company a root
-   * session defers the load until a company is chosen in the selector; any
-   * other session relies on the company claim carried by its own token. The
-   * product search is debounced and always restarts from the first page.</p>
+   * <p>The history inherits the company picked on the sales page. Root sessions
+   * also need an explicit company before querying branches or sales. Admin and
+   * root sessions load the active branches first and only query sales once the
+   * branch scope is resolved; any other session loads immediately without a
+   * branch parameter. The product search is debounced and always restarts from
+   * the first page.</p>
    */
   ngOnInit(): void {
     this.companyOid.set(this.companySelection.companyOid());
@@ -138,7 +166,9 @@ export class SalesHistoryComponent implements OnInit {
       this.loadCompanies();
     }
 
-    if (!this.canSelectCompany || this.companyOid()) {
+    if (this.canSelectBranch) {
+      this.loadBranches();
+    } else {
       this.loadSales();
     }
 
@@ -168,14 +198,120 @@ export class SalesHistoryComponent implements OnInit {
   }
 
   /**
-   * Handles a company selection and reloads the history for that company.
+   * Loads the active branches of the current company scope and resolves the
+   * initial branch selection.
+   *
+   * <p>Exactly one branch is auto-selected; zero branches trigger an immediate
+   * search without {@code branchOid}; two or more branches wait for an explicit
+   * selection. Stale responses from a previous company are ignored.</p>
+   */
+  private loadBranches(): void {
+    const generation = ++this.branchRequestGeneration;
+    this.resetBranches();
+    this.clearResults();
+
+    if (!this.hasCompanyScope()) {
+      return;
+    }
+
+    const companyOid = this.canSelectCompany ? (this.companyOid() ?? undefined) : undefined;
+    this.branchesService
+      .getActiveBranches(companyOid)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: ApiResponse<Branch[]>) => this.onBranchesLoaded(response.data ?? [], generation),
+        error: () => this.onBranchesLoadError(generation)
+      });
+  }
+
+  /**
+   * Applies freshly loaded branches if the request is still current, selects
+   * the only branch when there is exactly one, and reloads the first page.
+   *
+   * @param branches Active branches returned by the backend.
+   * @param generation Generation of the request that produced them.
+   */
+  private onBranchesLoaded(branches: Branch[], generation: number): void {
+    if (this.isStaleBranchRequest(generation)) {
+      return;
+    }
+
+    this.branches.set(branches);
+    this.branchesLoaded.set(true);
+    this.autoSelectSingleBranch(branches);
+    this.reloadFromFirstPage();
+  }
+
+  /**
+   * Handles a branch catalog load failure without falling back to company-wide sales.
+   *
+   * @param generation Generation of the failed request.
+   */
+  private onBranchesLoadError(generation: number): void {
+    if (this.isStaleBranchRequest(generation)) {
+      return;
+    }
+
+    this.notifications.error(this.i18nService.translate('sales.errorLoadingBranches'));
+    this.resetBranches();
+  }
+
+  /**
+   * Selects the branch by default when the company has exactly one.
+   *
+   * @param branches Active branches of the current company.
+   */
+  private autoSelectSingleBranch(branches: Branch[]): void {
+    if (branches.length === GENERAL_CONSTANTS.NUMBERS.ONE) {
+      this.branchOid.set(branches[0].id);
+    }
+  }
+
+  /**
+   * Resets the branch list, selection and loaded flag.
+   */
+  private resetBranches(): void {
+    this.branches.set([]);
+    this.branchOid.set(null);
+    this.branchesLoaded.set(false);
+  }
+
+  /**
+   * Whether a branch response belongs to an outdated company scope.
+   *
+   * @param generation Generation of the request being handled.
+   * @returns True when a newer branch request superseded it.
+   */
+  private isStaleBranchRequest(generation: number): boolean {
+    return generation !== this.branchRequestGeneration;
+  }
+
+  /**
+   * Handles a branch selection (branch id, all-branches option or without-branch
+   * option) and reloads the history for that scope.
+   *
+   * @param branchOid Selected branch identifier or scope option, or empty to clear.
+   */
+  onBranchSelected(branchOid: string | null): void {
+    this.branchOid.set(branchOid?.trim() || null);
+    this.reloadFromFirstPage();
+  }
+
+  /**
+   * Handles a company selection, reloads its branches and restarts the history.
    *
    * @param companyOid Selected company identifier, or an empty value to clear.
    */
   onCompanySelected(companyOid: string | null): void {
-    this.companyOid.set(companyOid);
-    this.companySelection.select(companyOid);
-    this.reloadFromFirstPage();
+    const normalizedCompanyOid = companyOid?.trim() || null;
+    this.companyOid.set(normalizedCompanyOid);
+    this.companySelection.select(normalizedCompanyOid);
+
+    if (this.canSelectBranch) {
+      this.loadBranches();
+    } else {
+      this.reloadFromFirstPage();
+    }
   }
 
   /**
@@ -190,10 +326,8 @@ export class SalesHistoryComponent implements OnInit {
       return;
     }
 
-    if (this.canSelectCompany && !this.companyOid()) {
-      this.sales.set([]);
-      this.hasNext.set(false);
-      this.hasPrevious.set(false);
+    if (!this.hasSelectedScope()) {
+      this.clearResults();
       return;
     }
 
@@ -215,11 +349,14 @@ export class SalesHistoryComponent implements OnInit {
     const term = this.searchTerm().trim();
     const query: SalePageQuery = {
       companyOid: this.companyOid() ?? undefined,
+      branchOid: this.selectedBranchOid(),
+      allBranches: this.isAllBranchesSelected(),
+      withoutBranch: this.isWithoutBranchSelected(),
       startDate: formattedStartDate,
       endDate: formattedEndDate,
       productName: term || undefined,
-      sortBy: 'date',
-      sortDirection: 'desc',
+      sortBy: SALES_HISTORY_CONSTANTS.SORT.DEFAULT_SORT_BY,
+      sortDirection: SALES_HISTORY_CONSTANTS.SORT.DEFAULT_SORT_DIRECTION,
       cursor: this.pendingCursor ?? undefined,
       direction: this.pendingDirection,
       size: this.pageSize()
@@ -297,6 +434,16 @@ export class SalesHistoryComponent implements OnInit {
   }
 
   /**
+   * Clears loaded sales, summary and cursor state while no branch scope is ready.
+   */
+  private clearResults(): void {
+    this.sales.set([]);
+    this.summary.set(EMPTY_SUMMARY);
+    this.resetNavigation();
+    this.isLoading.set(false);
+  }
+
+  /**
    * Loads the aggregated summary for the same date range as the history.
    *
    * @param startDate Start date.
@@ -304,7 +451,14 @@ export class SalesHistoryComponent implements OnInit {
    */
   private loadSummary(startDate: Date, endDate: Date): void {
     this.salesService
-      .getHistorySummary(startDate, endDate, this.companyOid() ?? undefined)
+      .getHistorySummary(
+        startDate,
+        endDate,
+        this.companyOid() ?? undefined,
+        this.selectedBranchOid(),
+        this.isAllBranchesSelected(),
+        this.isWithoutBranchSelected()
+      )
       .subscribe({
         next: (response: ApiResponse<SaleHistorySummary>) => {
           this.summary.set(response.data);
@@ -314,6 +468,37 @@ export class SalesHistoryComponent implements OnInit {
           this.summary.set(EMPTY_SUMMARY);
         }
       });
+  }
+
+  /**
+   * Resolves the branch identifier to send, omitting it for non-selectors and
+   * for the special all-branches and without-branch options.
+   *
+   * @returns Branch identifier or undefined.
+   */
+  private selectedBranchOid(): string | undefined {
+    if (!this.canSelectBranch || this.isAllBranchesSelected() || this.isWithoutBranchSelected()) {
+      return undefined;
+    }
+    return this.branchOid() ?? undefined;
+  }
+
+  /**
+   * Whether the "Todas" scope option is currently selected.
+   *
+   * @returns True when the all-branches option is selected by an allowed role.
+   */
+  private isAllBranchesSelected(): boolean {
+    return this.canSelectBranch && this.branchOid() === this.branchSelection.ALL;
+  }
+
+  /**
+   * Whether the "Sin sucursal asignada" scope option is currently selected.
+   *
+   * @returns True when the without-branch option is selected by an allowed role.
+   */
+  private isWithoutBranchSelected(): boolean {
+    return this.canSelectBranch && this.branchOid() === this.branchSelection.WITHOUT_BRANCH;
   }
 
   /**
