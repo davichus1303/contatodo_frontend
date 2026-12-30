@@ -204,45 +204,83 @@ export class SalesHistoryComponent implements OnInit {
    */
   private loadBranches(): void {
     const generation = ++this.branchRequestGeneration;
-    this.branches.set([]);
-    this.branchOid.set(null);
-    this.branchesLoaded.set(false);
-    this.resetNavigation();
+    this.resetBranches();
     this.clearResults();
 
-    if (this.canSelectCompany && !this.companyOid()) {
+    if (!this.hasCompanyScope()) {
       return;
     }
 
+    const companyOid = this.canSelectCompany ? (this.companyOid() ?? undefined) : undefined;
     this.branchesService
-      .getActiveBranches(this.canSelectCompany ? (this.companyOid() ?? undefined) : undefined)
+      .getActiveBranches(companyOid)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response: ApiResponse<Branch[]>) => {
-          if (generation !== this.branchRequestGeneration) {
-            return;
-          }
-
-          const branches = response.data ?? [];
-          this.branches.set(branches);
-          this.branchesLoaded.set(true);
-
-          if (branches.length === 1) {
-            this.branchOid.set(branches[0].id);
-          }
-
-          this.reloadFromFirstPage();
-        },
-        error: () => {
-          if (generation !== this.branchRequestGeneration) {
-            return;
-          }
-
-          this.notifications.error(this.i18nService.translate('sales.errorLoadingBranches'));
-          this.branches.set([]);
-          this.branchesLoaded.set(false);
-        }
+        next: (response: ApiResponse<Branch[]>) => this.onBranchesLoaded(response.data ?? [], generation),
+        error: () => this.onBranchesLoadError(generation)
       });
+  }
+
+  /**
+   * Applies freshly loaded branches if the request is still current, selects
+   * the only branch when there is exactly one, and reloads the first page.
+   *
+   * @param branches Active branches returned by the backend.
+   * @param generation Generation of the request that produced them.
+   */
+  private onBranchesLoaded(branches: Branch[], generation: number): void {
+    if (this.isStaleBranchRequest(generation)) {
+      return;
+    }
+
+    this.branches.set(branches);
+    this.branchesLoaded.set(true);
+    this.autoSelectSingleBranch(branches);
+    this.reloadFromFirstPage();
+  }
+
+  /**
+   * Handles a branch catalog load failure without falling back to company-wide sales.
+   *
+   * @param generation Generation of the failed request.
+   */
+  private onBranchesLoadError(generation: number): void {
+    if (this.isStaleBranchRequest(generation)) {
+      return;
+    }
+
+    this.notifications.error(this.i18nService.translate('sales.errorLoadingBranches'));
+    this.resetBranches();
+  }
+
+  /**
+   * Selects the branch by default when the company has exactly one.
+   *
+   * @param branches Active branches of the current company.
+   */
+  private autoSelectSingleBranch(branches: Branch[]): void {
+    if (branches.length === 1) {
+      this.branchOid.set(branches[0].id);
+    }
+  }
+
+  /**
+   * Resets the branch list, selection and loaded flag.
+   */
+  private resetBranches(): void {
+    this.branches.set([]);
+    this.branchOid.set(null);
+    this.branchesLoaded.set(false);
+  }
+
+  /**
+   * Whether a branch response belongs to an outdated company scope.
+   *
+   * @param generation Generation of the request being handled.
+   * @returns True when a newer branch request superseded it.
+   */
+  private isStaleBranchRequest(generation: number): boolean {
+    return generation !== this.branchRequestGeneration;
   }
 
   /**
@@ -395,12 +433,7 @@ export class SalesHistoryComponent implements OnInit {
   private clearResults(): void {
     this.sales.set([]);
     this.summary.set(EMPTY_SUMMARY);
-    this.hasNext.set(false);
-    this.hasPrevious.set(false);
-    this.nextCursor = null;
-    this.previousCursor = null;
-    this.pendingCursor = null;
-    this.pendingDirection = 'next';
+    this.resetNavigation();
     this.isLoading.set(false);
   }
 
